@@ -1,5 +1,17 @@
 name: Build
 
+# Работает внутри Docker-контейнера `winnohup-builder`.
+#
+# Выполняет:
+# ```
+# make distclean
+# make test-unit VERSION=<version>
+# make package   VERSION=<version> ARCH=amd64
+# ```
+#
+# Результат:
+# `dist/winnohup-<version>-windows-amd64.zip`.
+
 on:
   workflow_call:
     inputs:

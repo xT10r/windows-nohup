@@ -103,28 +103,6 @@ winnohup ping google.com -t > out.log
 winnohup cmd /c "echo hello"
 ```
 
-## Структура проекта
-
-```text
-winnohup/
-├─ src/
-│  ├─ winnohup.c           # main() и логика запуска процесса
-│  └─ winnohup_internal.c  # внутренние функции (wh_*)
-│     winnohup_internal.h
-├─ tests/
-│  ├─ minunit.h            # минималистичный фреймворк для юнит-тестов C
-│  ├─ test_unit.c          # юнит-тесты внутренних функций
-│  └─ test_basic.ps1       # интеграционные тесты (PowerShell/pwsh)
-├─ bin/
-│  ├─ winnohup.exe         # собранный бинарник
-│  └─ tests_unit.exe       # бинарь юнит-тестов
-├─ Makefile                # локальная сборка, сборка в Docker, тесты
-├─ Dockerfile              # образ winnohup-builder для сборки
-├─ README.md               # описание проекта
-├─ CHANGELOG.md            # история изменений
-└─ LICENSE                 # MIT License
-```
-
 ## Лицензия
 
 MIT License.

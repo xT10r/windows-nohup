@@ -1,5 +1,15 @@
 name: Tests
 
+# Интеграционные тесты
+#
+# * Запускается на `windows-latest`.
+# * Скачивает ZIP-артефакт из сборки.
+# * Распаковывает в `bin/`.
+# * Выполняет PowerShell-тест:
+# ```
+# tests/test_basic.ps1 -BinPath bin
+# ```
+
 on:
   workflow_call:
     inputs:
