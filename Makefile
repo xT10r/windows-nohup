@@ -149,7 +149,8 @@ release: all
 # Упаковка
 # ==========
 
-PACKAGE_NAME := $(APP_NAME)-$(VERSION)-$(OS_NAME)-$(ARCH).zip
+SAFE_VERSION := $(subst /,-,$(VERSION))
+PACKAGE_NAME := $(APP_NAME)-$(SAFE_VERSION)-$(OS_NAME)-$(ARCH).zip
 
 .PHONY: package
 package: release

@@ -22,17 +22,18 @@ jobs:
         run: |
           ref="${GITHUB_REF}"
           ref_name="${GITHUB_REF_NAME}"
-          version="${ref_name}-$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          short_sha="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          safe_ref_name="$(echo "${ref_name}" | tr '/ ' '-')"
+          version="${safe_ref_name}-${short_sha}"
           tag=""
+          is_release="false"
           if [[ "${ref}" == refs/tags/v* ]]; then
-            tag="${ref_name}"
-            version="${ref_name#v}"
+            tag="${ref_name}"        # v1.0.0
+            version="${ref_name#v}"  # 1.0.0
             is_release="true"
-          else
-            is_release="false"
           fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}"    >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}"            >> "$GITHUB_OUTPUT"
           echo "is_release=${is_release}" >> "$GITHUB_OUTPUT"
 
   # только в GitHub
