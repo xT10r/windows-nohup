@@ -1,0 +1,33 @@
+# .dockerignore - Limit files uploaded to Docker image
+
+# Git directory
+.git/
+
+# GitHub workflows and related files
+.github/
+
+# IDE and editor files
+.vscode/
+*.swp
+*.swo
+
+# Build artifacts and temporary files
+bin/
+dist/
+NUL
+*.exe
+*.log
+*.out
+*.o
+
+# Test files (if not needed in the Docker image)
+tests/
+
+# Documentation files (if not needed in the Docker image)
+CHANGELOG.md
+LICENSE
+README.md
+
+# Dockerfiles (to avoid recursive inclusion)
+Dockerfile*
+.dockerignore

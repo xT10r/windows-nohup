@@ -1,0 +1,45 @@
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version string (for artifact name)'
+        required: true
+        type: string
+
+jobs:
+  integration-tests:
+    # Под act (github.actor == 'nektos/act') просто пропускаем Windows-тесты
+    if: ${{ github.actor != 'nektos/act' }}
+
+    runs-on: windows-latest
+    env:
+      APP_NAME: winnohup
+      OS_NAME: windows
+      ARCH: amd64
+
+    steps:
+      - name: Checkout tests (only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}
+          path: dist
+
+      - name: Unpack binary
+        run: |
+          $zipPath = "dist/${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}.zip"
+          Expand-Archive -Path $zipPath -DestinationPath ".\bin" -Force
+        shell: pwsh
+
+      - name: Run integration tests (PowerShell)
+        run: |
+          pwsh -NoLogo -NonInteractive -ExecutionPolicy Bypass `
+            -File .\tests\test_basic.ps1 `
+            -BinPath "$((Get-Item .\bin\winnohup.exe).FullName)"
+        shell: pwsh
