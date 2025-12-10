@@ -6,9 +6,6 @@
 
 FROM debian:trixie-slim AS builder
 
-# ------------------------------------------------------------------------
-# Конфигурация окружения
-# ------------------------------------------------------------------------
 ENV DEBIAN_FRONTEND=noninteractive \
     MINGW_TRIPLET=x86_64-w64-mingw32 \
     CC=x86_64-w64-mingw32-gcc \
@@ -16,9 +13,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 WORKDIR ${WORKDIR}
 
-# ------------------------------------------------------------------------
-# Установка инструментов кросс-компиляции
-# ------------------------------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     make \
@@ -26,15 +20,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc-mingw-w64-x86-64 \
     zip \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-
-# ------------------------------------------------------------------------
-# Верификация инструментов
-# ------------------------------------------------------------------------
-RUN ${CC} --version && ${MINGW_TRIPLET}-windres --version
-
-# ------------------------------------------------------------------------
-# Точка входа
-# ------------------------------------------------------------------------
-ENTRYPOINT ["make"]
-CMD ["all"]
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* \
+    && ${CC} --version && ${MINGW_TRIPLET}-windres --version
