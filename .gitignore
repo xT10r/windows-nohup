@@ -1,0 +1,12 @@
+.github/copilot*
+.github/commit*.md
+.github/commitlint.config.js
+bin
+dist
+NUL
+.vscode
+.TODO
+*.exe
+*.log
+*.out
+*.o
