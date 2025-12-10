@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version string to embed into binary'
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      ARCH: amd64           # пока одна архитектура; потом можно вынести в matrix
+      OS_NAME: windows
+      APP_NAME: winnohup
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t winnohup-builder .
+
+      - name: Build, unit-test and package inside container
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            winnohup-builder \
+            /bin/sh -c "\
+              make distclean && \
+              make test-unit VERSION='${{ inputs.version }}' ARCH='${{ env.ARCH }}' && \
+              make package VERSION='${{ inputs.version }}' ARCH='${{ env.ARCH }}' \
+            "
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}
+          path: dist/${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}.zip
+          if-no-files-found: error

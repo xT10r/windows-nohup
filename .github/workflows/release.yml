@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version string (e.g. 1.0.2)'
+        required: true
+        type: string
+      tag:
+        description: 'Tag name (e.g. v1.0.2)'
+        required: true
+        type: string
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          # имя артефакта должно совпадать с тем, что даёт build.yml
+          name: winnohup-${{ inputs.version }}-windows-amd64
+          path: dist
+
+      - name: Extract changelog section
+        id: changelog
+        run: |
+          pwsh .github/scripts/changelog.ps1 `
+            -Action extract `
+            -Version '${{ inputs.version }}' > release-notes.md
+        shell: pwsh
+
+      - name: Show release notes (debug)
+        run: cat release-notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}        # vX.Y.Z
+          name: ${{ inputs.tag }}            # заголовок релиза = тег
+          body_path: release-notes.md        # тело из CHANGELOG.md
+          files: |
+            dist/winnohup-${{ inputs.version }}-windows-amd64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

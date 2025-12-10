@@ -1,0 +1,89 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+    branches: ['**']
+  workflow_dispatch: {}
+
+jobs:
+  meta:
+    name: Prepare meta (version/tag)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.set-meta.outputs.version }}
+      tag: ${{ steps.set-meta.outputs.tag }}
+      is_release: ${{ steps.set-meta.outputs.is_release }}
+    steps:
+      - name: Set version/tag
+        id: set-meta
+        run: |
+          ref="${GITHUB_REF}"
+          ref_name="${GITHUB_REF_NAME}"
+          short_sha="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          safe_ref_name="$(echo "${ref_name}" | tr '/ ' '-')"
+          version="${safe_ref_name}-${short_sha}"
+          tag=""
+          is_release="false"
+          if [[ "${ref}" == refs/tags/v* ]]; then
+            tag="${ref_name}"        # v1.0.0
+            version="${ref_name#v}"  # 1.0.0
+            is_release="true"
+          fi
+          echo "version=${version}"    >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}"            >> "$GITHUB_OUTPUT"
+          echo "is_release=${is_release}" >> "$GITHUB_OUTPUT"
+
+  # только в GitHub
+  build:
+    name: Build (Linux + mingw)
+    needs:
+      - meta
+    if: ${{ github.actor != 'nektos/act' }}
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.meta.outputs.version }}
+
+  # локальный билд
+  build-local:
+    name: Build (local, Linux + mingw)
+    needs:
+      - meta
+    if: ${{ github.actor == 'nektos/act' }}
+    runs-on: ubuntu-latest
+    container:
+      image: winnohup-builder
+      options: --rm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build & test (unit)
+        run: |
+          make distclean
+          make test-unit VERSION='${{ needs.meta.outputs.version }}'
+          make package   VERSION='${{ needs.meta.outputs.version }}' ARCH=amd64
+
+      - name: Show dist contents (debug)
+        run: ls -R dist || echo "no dist dir"
+
+  # тесты (Windows)
+  tests:
+    name: Tests (Windows, PowerShell)
+    needs:
+      - build
+      - meta
+    uses: ./.github/workflows/tests.yml
+    with:
+      version: ${{ needs.meta.outputs.version }}
+
+  release:
+    name: Release
+    needs: [build, tests, meta]
+    if: needs.meta.outputs.is_release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.meta.outputs.version }} # 1.0.0
+      tag: ${{ needs.meta.outputs.tag }}         # v1.0.0
