@@ -1,15 +1,15 @@
 name: Build
 
-# Работает внутри Docker-контейнера `winnohup-builder`.
+# Runs inside the `winnohup-builder` Docker container.
 #
-# Выполняет:
+# Performs:
 # ```
 # make distclean
 # make test-unit VERSION=<version>
 # make package   VERSION=<version> ARCH=amd64
 # ```
 #
-# Результат:
+# Result:
 # `dist/winnohup-<version>-windows-amd64.zip`.
 
 on:
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      ARCH: amd64           # пока одна архитектура; потом можно вынести в matrix
+      ARCH: amd64           # TODO: currently only one architecture; can be moved to matrix later
       OS_NAME: windows
       APP_NAME: winnohup
 

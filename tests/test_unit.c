@@ -32,7 +32,7 @@ static const char *test_same_basename_match(void) {
     mu_assert("same_basename mismatch (exe)",
               wh_same_basename(path, "winnohup.exe") == 1);
     mu_assert("same_basename mismatch (name only)",
-              wh_same_basename(path, "winnohup") == 0); // по нашему коду должно быть 0
+              wh_same_basename(path, "winnohup") == 0); // according to our code should be 0
     return NULL;
 }
 

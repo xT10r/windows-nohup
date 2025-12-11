@@ -10,19 +10,19 @@
 #define WINNOHUP_VERSION "dev"
 #endif
 
-// Проверка: является ли дескриптор консолью
+// Check: whether the handle is a console
 int wh_is_console(HANDLE h);
 
-// Сборка "сырой" командной строки из argv (без авто-кавычек)
+// Building "raw" command line from argv (without auto-quoting)
 char *wh_build_cmdline(int argc, char **argv);
 
-// Сравнение базового имени exe и строки команды
+// Comparing the base name of exe and the command string
 int wh_same_basename(const char *path, const char *cmd);
 
-// Маппинг ошибок CreateProcess в коды выхода nohup
+// Mapping CreateProcess errors to nohup exit codes
 int wh_map_start_error(DWORD err);
 
-// Открытие nohup.out с fallback в %HOME%/%USERPROFILE%
+// Opening nohup.out with fallback to %HOME%/%USERPROFILE%
 HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa);
 
 #endif // WINNOHUP_INTERNAL_H

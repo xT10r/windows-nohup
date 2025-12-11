@@ -1,108 +1,106 @@
-# winnohup (windows-nohup) - лёгкий аналог GNU nohup для Windows
+# winnohup (windows-nohup) - lightweight GNU `nohup` alternative for Windows
 
-Утилита `winnohup` запускает команду так, чтобы она продолжала работать после закрытия консоли и сохраняла вывод в файл вывода по-умолчанию `nohup.out` (или в файл, указанный пользователем с помощью `>`). Поддерживает **cmd** и **PowerShell**. Поведение максимально совместимо с **GNU nohup** там, где это применимо в Windows.
+`winnohup` runs a command so that it continues executing after the console is closed.  
+Output is redirected to `nohup.out` (or a user-specified file via `>`).  
+Works in **cmd** and **PowerShell** and mimics **GNU nohup** where possible on Windows.
 
-## Коротко о работе утилиты
+## How it works
 
-- Если `stdin` - терминал, он заменяется на `NUL` (без ожидания ввода).
-- Если `stdout` - терминал, вывод команды перенаправляется в `nohup.out` (или в `%USERPROFILE%\\nohup.out`, если первый путь недоступен).
-- Если `stderr` - терминал, он перенаправляется туда же, куда `stdout`.
-- Если `stdout` уже перенаправлен (например `> file`), `winnohup` не создаёт `nohup.out` и не меняет файл назначения.
-- Флаг `--force-nohup-out` - принудительно отправляет вывод в `nohup.out`, игнорируя перенаправления пользователя.
-- PID запущенного процесса печатается только числом (без лишнего текста).
+- If `stdin` is a terminal → replaced with `NUL`.
+- If `stdout` is a terminal → redirected to `nohup.out`
+  (fallback to `%USERPROFILE%\nohup.out`).
+- If `stdout` is already redirected → preserved; no `nohup.out` is created.
+- If `stderr` is a terminal → redirected to the same destination as `stdout`.
+- `--force-nohup-out` overrides user redirections and writes all output to `nohup.out`.
+- The tool prints **only the PID** of the spawned process (no extra text).
 
-## Возможности
+## Features
 
-- Совместима с **cmd** и **PowerShell**.
-- Лёгкая и портативная: небольшой исполняемый файл, один исходник в `src/winnohup.c`.
+- Works in **cmd** and **PowerShell**
+- Small, dependency-free Windows executable (MinGW-built)
+- Behavior closely matches GNU `nohup`
 
-## Установка и сборка
+## Build
 
-- Локальная сборка (MSYS2 / MinGW):
+### MSYS2 / MinGW
 
 ```sh
 make
 ```
 
-- Сборка через Docker:
+### Docker (cross-compile)
 
 ```sh
 make docker-build
 ```
 
-## Примеры использования
+## Usage examples
 
-- Классический режим (stdout - консоль - `nohup.out`):
+### Classic nohup-style execution
 
 ```powershell
 winnohup ping google.com -t
 ```
 
-  Результат: PID выводится в консоль, вывод `ping` - в `nohup.out`.
+PID is printed; output goes to `nohup.out`.
 
-- Перенаправление вывода в файл (пользовательский файл):
+### User-controlled redirection
 
 ```powershell
 winnohup ping google.com -t > ping.log 2>&1
 ```
 
-  Результат: PID и вывод команды - в `ping.log`. `nohup.out` не создаётся.
+Output goes to `ping.log`; `nohup.out` is not created.
 
-- Запуск через оболочку (чтобы использовать встроенные команды или последовательность команд):
+### Executing shell commands
 
 ```powershell
 winnohup cmd /c "echo hello & ping google.com -n 3"
 ```
 
-  Результат: PID процесса `cmd` выводится в консоль; вывод команд внутри - в `nohup.out` (если не перенаправлено).
-
-- Принудительный режим вывода в `nohup.out`:
+### Forcing `nohup.out`
 
 ```powershell
 winnohup --force-nohup-out ping google.com -n 5
 ```
 
-  Даже если пользователь сделал `> my.log`, вывод команды будет направлен в `nohup.out`, а PID - в `my.log`.
+## Common pitfalls
 
-## Типичные ошибки и как их избежать
-
-- Не передавайте всю команду как одну строку в кавычках:
-
-**Неправильно**:
+### Quoting the entire command
 
 ```powershell
 winnohup "ping google.com -t"
 ```
 
-  PowerShell передаёт это как одно значение - Windows будет искать файл с таким именем.
+This passes the whole string as a single literal.
 
-  **Правильно**:
+**Correct**:
 
 ```powershell
 winnohup ping google.com -t
 winnohup cmd /c "ping google.com -t"
 ```
 
-- Не помещайте оператор `>` внутрь кавычек, если хотите, чтобы оболочка обработала перенаправление:
-
-**Неправильно**:
+### Redirecting inside quotes
 
 ```powershell
 winnohup "ping google.com -t > out.log"
 ```
 
-**Правильно**:
+**Correct**:
 
 ```powershell
 winnohup ping google.com -t > out.log
 ```
 
-- Встроенные команды (builtin) оболочки, например `echo`, не являются отдельными исполняемыми файлами - используйте `cmd /c` для их выполнения через `winnohup`:
+### Built-in shell commands
+
+Use `cmd /c` to run `echo`, `dir`, etc.:
 
 ```powershell
 winnohup cmd /c "echo hello"
 ```
 
-## Лицензия
+## License
 
-MIT License.
+MIT License
