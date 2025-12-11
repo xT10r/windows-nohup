@@ -1,8 +1,8 @@
 # .github/scripts/changelog.ps1
-# Скрипт для работы с CHANGELOG.md:
-# -Action extract           -> вывести секцию по версии (для GitHub Release)
+# Script for working with CHANGELOG.md:
+# -Action extract           -> output section by version (for GitHub Release)
 #    -Version X.Y.Z
-# -Action ensure-unreleased -> добавить блок [Unreleased], если его нет
+# -Action ensure-unreleased -> add [Unreleased] block if it doesn't exist
 
 param(
     [Parameter(Mandatory = $true)]
@@ -28,8 +28,8 @@ switch ($Action) {
             exit 1
         }
 
-        # Ищем строку заголовка версии:
-        # Поддерживаются варианты:
+        # Looking for the version header line:
+        # Supported variants:
         #   ## [1.0.0]
         #   ## [1.0.0] - 2025-12-04
         #   ## **[1.0.0] – 2025-12-04**
@@ -48,7 +48,7 @@ switch ($Action) {
             exit 1
         }
 
-        # Собираем строки до следующего заголовка "## [..]" или "## **[..]"
+        # Collect lines until the next header "## [..]" or "## **[..]"
         $result = @()
         $nextHeaderPattern = "^\#\#\s+(\*\*)?\["
 
@@ -64,7 +64,7 @@ switch ($Action) {
     }
 
     "ensure-unreleased" {
-        # Проверяем, есть ли уже блок [Unreleased]
+        # Check if [Unreleased] block already exists
         $unreleasedPattern = "^\#\#\s+(\*\*)?\[Unreleased\].*"
         $hasUnreleased = $false
 
@@ -80,7 +80,7 @@ switch ($Action) {
             exit 0
         }
 
-        # Готовим шаблон блока [Unreleased]
+        # Preparing the [Unreleased] block template
         $unreleasedBlock = @(
             "## [Unreleased]",
             "",
@@ -92,7 +92,7 @@ switch ($Action) {
             ""
         )
 
-        # Вставляем [Unreleased] выше первой версии (первого заголовка '## ')
+        # Insert [Unreleased] above the first version (first '## ' header)
         $insertIndex = $lines.Count
         $headerPattern = "^\#\#\s+"
 
@@ -115,7 +115,7 @@ switch ($Action) {
             $newLines += $lines[$insertIndex..($lines.Count - 1)]
         }
 
-        # Перезаписываем CHANGELOG.md
+        # Overwriting CHANGELOG.md
         $newLines | Set-Content $changelogPath -Encoding UTF8
 
         Write-Host "Added [Unreleased] section to CHANGELOG.md"

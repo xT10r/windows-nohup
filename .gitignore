@@ -1,12 +1,21 @@
+# .gitignore - Files and directories to exclude from Git
+
+# GitHub Copilot files
 .github/copilot*
+
+# Commit convention files
 .github/commit*.md
 .github/commitlint.config.js
-bin
-dist
+
+# Build artifacts and temporary files
+bin/
+dist/
 NUL
-.vscode
-.TODO
 *.exe
 *.log
 *.out
 *.o
+
+# IDE and editor files
+.vscode/
+.TODO

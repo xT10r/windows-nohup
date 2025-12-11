@@ -1,5 +1,15 @@
 name: Tests
 
+# Integration tests
+#
+# * Runs on `windows-latest`.
+# * Downloads the ZIP artifact from the build.
+# * Unpacks to `bin/`.
+# * Executes PowerShell test:
+# ```
+# tests/test_basic.ps1 -BinPath bin
+# ```
+
 on:
   workflow_call:
     inputs:
@@ -10,7 +20,7 @@ on:
 
 jobs:
   integration-tests:
-    # Под act (github.actor == 'nektos/act') просто пропускаем Windows-тесты
+    # Skips Windows tests when running in act (github.actor == 'nektos/act')
     if: ${{ github.actor != 'nektos/act' }}
 
     runs-on: windows-latest

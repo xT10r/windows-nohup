@@ -1,14 +1,14 @@
-// winnohup.c — аналог GNU nohup для Windows
-// Поведение по умолчанию (как GNU nohup):
-//   * Если stdin — консоль, перенаправляем его в NUL.
-//   * Если stdout — консоль, перенаправляем stdout в nohup.out (с fallback в %HOME%\nohup.out).
-//   * Если stderr — консоль, перенаправляем его туда же, куда stdout.
-//   * Если stdout уже перенаправлен (файл/pipe), НИЧЕГО не трогаем — команда пишет туда, куда задал shell.
-// Дополнительно:
-//   * Флаг --force-nohup-out принудительно отправляет stdout и stderr в nohup.out.
-// Вывод:
-//   * При успешном запуске команды в stdout печатается только PID (числом) + '\n'.
-//   * Все диагностические сообщения — только в stderr.
+// winnohup.c - GNU nohup analog for Windows
+// Default behavior (as GNU nohup):
+//   * If stdin is a console, redirect it to NUL.
+//   * If stdout is a console, redirect stdout to nohup.out (with fallback to %HOME%\nohup.out).
+//   * If stderr is a console, redirect it to the same place as stdout.
+//   * If stdout is already redirected (file/pipe), DON'T touch anything - the command writes where the shell specified.
+// Additionally:
+//   * The --force-nohup-out flag forcibly sends stdout and stderr to nohup.out.
+// Output:
+//   * On successful command launch, only the PID (as a number) + '\n' is printed to stdout.
+//   * All diagnostic messages go only to stderr.
 
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     int  cmd_start = 1;
 
     // -----------------------------
-    // Разбор опций
+    // Option parsing
     // -----------------------------
     while (cmd_start < argc) {
         if (strcmp(argv[cmd_start], "--force-nohup-out") == 0) {
@@ -56,16 +56,16 @@ int main(int argc, char **argv) {
             print_version();
             return 0;
         }
-        break; // остальные аргументы — команда
+        break; // remaining arguments are the command
     }
 
     if (cmd_start >= argc) {
         print_usage(argv[0]);
-        return 125; // неверное использование
+        return 125; // incorrect usage
     }
 
     // -----------------------------
-    // Защита от рекурсивного запуска себя же
+    // Protection from recursive invocation
     // -----------------------------
     char self_path[MAX_PATH];
     if (GetModuleFileNameA(NULL, self_path, MAX_PATH) != 0) {
@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
     }
 
     // -----------------------------
-    // Формируем командную строку
+    // Forming the command line
     // -----------------------------
     char *cmdline = wh_build_cmdline(argc - cmd_start, &argv[cmd_start]);
     if (!cmdline) {
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
     }
 
     // -----------------------------
-    // Текущие std-хендлы (после возможных редиректов shell'ом)
+    // Current std-handles (after possible redirects by shell)
     // -----------------------------
     HANDLE hIn  = GetStdHandle(STD_INPUT_HANDLE);
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -103,14 +103,14 @@ int main(int argc, char **argv) {
     HANDLE hNulIn   = INVALID_HANDLE_VALUE;
     HANDLE hNohup   = INVALID_HANDLE_VALUE;
 
-    // Наследуемые дескрипторы
+    // Inheritable handles
     SECURITY_ATTRIBUTES sa;
     sa.nLength = sizeof(sa);
     sa.lpSecurityDescriptor = NULL;
     sa.bInheritHandle = TRUE;
 
     // -----------------------------
-    // stdin: если терминал → NUL
+    // stdin: if console → NUL
     // -----------------------------
     if (in_is_tty) {
         hNulIn = CreateFileA(
@@ -132,10 +132,10 @@ int main(int argc, char **argv) {
     }
 
     // -----------------------------
-    // stdout/stderr: логика GNU + флаг форсирования
+    // stdout/stderr: GNU logic + force flag
     // -----------------------------
     if (force_nohup_out) {
-        // Игнорируем, терминал или нет — всегда пишем в nohup.out
+        // Ignore whether terminal or not - always write to nohup.out
         hNohup = wh_open_nohup_file(&sa);
         if (hNohup == INVALID_HANDLE_VALUE) {
             fprintf(stderr, "winnohup: failed to open nohup.out (error %lu)\n",
@@ -147,9 +147,9 @@ int main(int argc, char **argv) {
         hOutChild = hNohup;
         hErrChild = hNohup;
     } else {
-        // Классическое поведение GNU
+        // Classic GNU behavior
 
-        // stdout: если терминал, открываем nohup.out и перенаправляем туда
+        // stdout: if console, open nohup.out and redirect there
         if (out_is_tty) {
             hNohup = wh_open_nohup_file(&sa);
             if (hNohup == INVALID_HANDLE_VALUE) {
@@ -165,18 +165,18 @@ int main(int argc, char **argv) {
         // stderr:
         if (err_is_tty) {
             if (out_is_tty) {
-                // stdout уже указывает на nohup.out → stderr туда же
+                // stdout already points to nohup.out → stderr there as well
                 hErrChild = hOutChild;
             } else {
-                // stdout НЕ терминал (файл/pipe)
+                // stdout is not a console (file/pipe)
                 // GNU: "If standard error is a terminal, redirect it to standard output."
-                hErrChild = hOutChild; // тот же дескриптор, что и stdout сейчас
+                hErrChild = hOutChild; // the same descriptor as stdout now
             }
         }
     }
 
     // -----------------------------
-    // Настройка STARTUPINFO / PROCESS_INFORMATION
+    // Setup STARTUPINFO / PROCESS_INFORMATION
     // -----------------------------
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
@@ -189,13 +189,13 @@ int main(int argc, char **argv) {
     si.hStdOutput = hOutChild;
     si.hStdError  = hErrChild;
 
-    // Без окна, в новой группе процессов
+    // No window, in a new process group
     DWORD creation_flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
 
     BOOL inherit_handles = TRUE;
 
     BOOL ok = CreateProcessA(
-        NULL,          // ApplicationName — пусть Windows ищет по PATH
+        NULL,          // ApplicationName - let Windows search by PATH
         cmdline,       // CommandLine (raw)
         NULL, NULL,    // security attrs
         inherit_handles,
@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
         &pi
     );
 
-    // Наши доп. дескрипторы можно закрыть в родителе
+    // Our additional descriptors can be closed in the parent
     if (hNulIn  != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
     if (force_nohup_out || out_is_tty) {
         if (hNohup != INVALID_HANDLE_VALUE) CloseHandle(hNohup);

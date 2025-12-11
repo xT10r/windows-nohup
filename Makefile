@@ -1,25 +1,25 @@
 # Makefile for winnohup (Windows nohup-like tool)
 
-# ==========
-# Общие настройки
-# ==========
+# =================================================
+# General Settings
+# =================================================
 
-# Версия и параметры приложения
+# Version and application parameters
 VERSION  ?= dev
 APP_NAME ?= winnohup
 OS_NAME  ?= windows
 ARCH     ?= amd64
 
-# Компилятор можно переопределить из окружения (например, x86_64-w64-mingw32-gcc)
+# Compiler can be overridden from the environment (e.g., x86_64-w64-mingw32-gcc)
 CC      ?= gcc
 
-# Базовые флаги компиляции (без -O*, чтобы debug/release могли их настраивать)
+# Basic compilation flags (without -O*, so debug/release can configure them)
 CFLAGS := -Wall -Wextra -std=c11
 
-# Проброс версии в бинарник
+# Passing version to the binary
 CFLAGS += -DWINNOHUP_VERSION=\"$(VERSION)\"
 
-# Флаги линковки (release добавит оптимизацию по размеру)
+# Linking flags (release will add size optimization)
 LDFLAGS :=
 
 SRC_DIR  := src
@@ -29,12 +29,12 @@ DIST_DIR := dist
 
 TARGET   := $(BIN_DIR)/winnohup.exe
 
-# Режим отладки: без оптимизаций, с отладочной информацией
+# Debug mode: no optimizations, with debug information
 debug: CFLAGS += -g -O0
 debug: LDFLAGS :=
 debug: all
 
-# Релизный режим: оптимизация по размеру + выкидываем все символы
+# Release mode: size optimization + strip all symbols
 release: CFLAGS += -Os
 release: LDFLAGS += -s -Wl,--strip-all
 release: all
@@ -47,14 +47,14 @@ OBJS     := $(SRCS:.c=.o)
 TEST_UNIT_SRC    := $(TEST_DIR)/test_unit.c
 TEST_UNIT_BIN    := $(BIN_DIR)/tests_unit.exe
 
-# Локальный-CI с использованием act
+# Local-CI using act
 
 ACT ?= act
 ACT_WORKFLOW ?= .github/workflows/pipeline.yml
 ACT_EVENT ?= push
 ACT_GITHUB_TOKEN ?= faketoken
 
-# Проверка наличия act (рабочая для Linux/macOS/MSYS2)
+# Checking for act availability (works for Linux/macOS/MSYS2)
 define check_act
 	@if ! command -v $(ACT) >/dev/null 2>&1 ; then \
 	    echo "Skipping local CI: '$(ACT)' is not installed."; \
@@ -83,18 +83,18 @@ else
     $(error ARCH=$(ARCH) not supported)
 endif
 
-# ==========
-# Docker-настройки
-# ==========
+# =================================================
+# Docker settings
+# =================================================
 
 DOCKER_IMAGE ?= winnohup-builder
 
 # PROJECT_DIR:
-#   - под Linux/WSL/macOS: нормальный Unix-путь
-#   - под Windows (MSYS2/MinGW): конвертим в Windows-путь C:\... для Docker Desktop
+#   - under Linux/WSL/macOS: normal Unix path
+#   - under Windows (MSYS2/MinGW): convert to Windows path C:\... for Docker Desktop
 ifeq ($(IS_WINDOWS),1)
     PROJECT_DIR := $(shell cygpath -w '$(CURDIR)')
-    # Полностью отключаем автоконвертацию аргументов для docker
+    # Completely disable argument auto-conversion for docker
     export MSYS2_ARG_CONV_EXCL = *
     DOCKER_RUN = docker run --rm -v "$(PROJECT_DIR):/workspace" -w /workspace
 else
@@ -106,9 +106,9 @@ endif
         docker-build docker-shell docker-image \
         test test-unit test-integration
 
-# ==========
-# Локальная сборка
-# ==========
+# =================================================
+# Local Build
+# =================================================
 
 all: clean-objects dirs $(TARGET)
 
@@ -125,7 +125,7 @@ dirs:
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(TARGET) $(LDFLAGS)
 
-# Компиляция .c -> .o
+# Compilation .c -> .o
 $(SRC_DIR)/%.o: $(SRC_DIR)/%.c
 	$(CC) $(CFLAGS) -I$(SRC_DIR) -c $< -o $@
 
@@ -145,9 +145,9 @@ debug: all
 release: CFLAGS += -O2
 release: all
 
-# ==========  
-# Упаковка
-# ==========
+# =================================================
+# Packaging
+# =================================================
 
 SAFE_VERSION := $(subst /,-,$(VERSION))
 PACKAGE_NAME := $(APP_NAME)-$(SAFE_VERSION)-$(OS_NAME)-$(ARCH).zip
@@ -158,23 +158,23 @@ package: release
 	@mkdir -p $(DIST_DIR)
 	zip -j "$(DIST_DIR)/$(PACKAGE_NAME)" $(TARGET) LICENSE README.md
 
-# ==========
-# Docker: сборка образа и бинарника
-# ==========
+# =================================================
+# Docker: building image and binary
+# =================================================
 
-# Собрать образ winnohup-builder из Dockerfile
+# Build winnohup-builder image from Dockerfile
 .PHONY: docker-image
 docker-image:
 # Build/update local image used by GitHub Actions (winnohup-builder)
 	@echo Building Docker image: $(DOCKER_IMAGE)
 	docker build -t $(DOCKER_IMAGE) .
 
-# Собрать winnohup.exe внутри Docker-контейнера
+# Build winnohup.exe inside Docker container
 docker-build: docker-image
 	@echo Building using Docker image: $(DOCKER_IMAGE)
 	$(DOCKER_RUN) $(DOCKER_IMAGE) $(MAKE) distclean all
 
-# Зайти внутрь контейнера для отладки
+# Enter container for debugging
 docker-shell:
 	$(call check_act)
 	$(MAKE) docker-image
@@ -193,11 +193,11 @@ ci-local:
 			-s GITHUB_TOKEN=$(ACT_GITHUB_TOKEN); \
 	fi
 
-# =======================
-# Тесты
-# =======================
+# =================================================
+# Tests
+# =================================================
 
-# Юнит-тесты (minunit + winnohup_internal.c)
+# Unit tests (minunit + winnohup_internal.c)
 $(TEST_UNIT_BIN): $(TEST_UNIT_SRC) $(TEST_DIR)/minunit.h $(SRC_DIR)/winnohup_internal.c $(SRC_DIR)/winnohup_internal.h | dirs
 	$(CC) $(CFLAGS) -I$(SRC_DIR) -I$(TEST_DIR) \
 		$(SRC_DIR)/winnohup_internal.c $(TEST_UNIT_SRC) \
@@ -211,12 +211,12 @@ else
 	@echo "Skipping unit test run on non-Windows host (binary is PE/Win32)"
 endif
 
-# =======================
-# Интеграционные тесты
-# =======================
-#   - сначала пробуем pwsh (PowerShell Core),
-#   - если нет - классический powershell,
-#   - если нет обоих - просто сообщаем и пропускаем тесты.
+# =================================================
+# Integration tests
+# =================================================
+#   - first try pwsh (PowerShell Core),
+#   - if not available - classic powershell,
+#   - if neither is available - just report and skip tests.
 test-integration: $(TARGET)
 	@echo "Running integration tests..."
 	@if command -v pwsh >/dev/null 2>&1; then \
@@ -234,5 +234,5 @@ test-integration: $(TARGET)
 	  exit 0; \
 	fi
 
-# Запустить все тесты
+# Run all tests
 test: test-unit test-integration

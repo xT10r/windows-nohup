@@ -1,5 +1,17 @@
 name: Release
 
+# GitHub Release
+#
+# Works only for tags of the form `vX.Y.Z`.
+#
+# Does:
+# 1. Downloads the ZIP artifact.
+# 2. Finds the relevant section in `CHANGELOG.md`.
+# 3. Creates Release:
+#    * `tag_name = vX.Y.Z`,
+#    * `body =` text from changelog,
+#    * adds the ZIP file.
+
 on:
   workflow_call:
     inputs:
@@ -12,10 +24,14 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,7 +39,7 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
-          # имя артефакта должно совпадать с тем, что даёт build.yml
+          # artifact name should match what build.yml produces
           name: winnohup-${{ inputs.version }}-windows-amd64
           path: dist
 
@@ -42,8 +58,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}        # vX.Y.Z
-          name: ${{ inputs.tag }}            # заголовок релиза = тег
-          body_path: release-notes.md        # тело из CHANGELOG.md
+          name: ${{ inputs.tag }}            # release title = tag
+          body_path: release-notes.md        # body from CHANGELOG.md
           files: |
             dist/winnohup-${{ inputs.version }}-windows-amd64.zip
         env:

@@ -1,5 +1,13 @@
 name: CI Pipeline
 
+# Triggered on push, PR, tag, and manual dispatch.
+# Determines version and sequentially calls:
+# * build.yml - build + unit tests + ZIP,
+# * tests.yml - integration tests on Windows,
+# * release.yml - release (only when triggered by tag `vX.Y.Z`).
+#
+# For PRs, only build and tests are executed.
+
 on:
   push:
     branches: ['**']
@@ -36,7 +44,7 @@ jobs:
           echo "tag=${tag}"            >> "$GITHUB_OUTPUT"
           echo "is_release=${is_release}" >> "$GITHUB_OUTPUT"
 
-  # только в GitHub
+  # build only on GitHub
   build:
     name: Build (Linux + mingw)
     needs:
@@ -46,7 +54,7 @@ jobs:
     with:
       version: ${{ needs.meta.outputs.version }}
 
-  # локальный билд
+  # local build
   build-local:
     name: Build (local, Linux + mingw)
     needs:
@@ -69,7 +77,7 @@ jobs:
       - name: Show dist contents (debug)
         run: ls -R dist || echo "no dist dir"
 
-  # тесты (Windows)
+  # tests (Windows)
   tests:
     name: Tests (Windows, PowerShell)
     needs:
