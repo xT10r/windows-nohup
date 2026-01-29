@@ -1,4 +1,4 @@
-// winnohup_internal.h
+// src/winnohup_internal.h
 #ifndef WINNOHUP_INTERNAL_H
 #define WINNOHUP_INTERNAL_H
 
@@ -12,6 +12,8 @@
 
 // Check: whether the handle is a console
 int wh_is_console(HANDLE h);
+
+int wh_is_pipe(HANDLE h);
 
 // Building "raw" command line from argv (without auto-quoting)
 char *wh_build_cmdline(int argc, char **argv);

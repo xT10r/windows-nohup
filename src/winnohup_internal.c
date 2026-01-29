@@ -1,4 +1,4 @@
-// 
+// File: src/winnohup_internal.c
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <stdio.h>
@@ -10,6 +10,11 @@ int wh_is_console(HANDLE h) {
     if (!h || h == INVALID_HANDLE_VALUE) return 0;
     DWORD mode;
     return GetConsoleMode(h, &mode) != 0;
+}
+
+int wh_is_pipe(HANDLE h) {
+    if (!h || h == INVALID_HANDLE_VALUE) return 0;
+    return GetFileType(h) == FILE_TYPE_PIPE;
 }
 
 char *wh_build_cmdline(int argc, char **argv) {
