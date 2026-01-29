@@ -6,6 +6,14 @@ All notable changes to the project are recorded in this file.
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [1.1.0] - 2026-01-29
+
+### Added
+
 #### **Detach Mode (`--detach`)**
 - New `--detach` flag: spawn process and return immediately (non-blocking)
 - PID reporting options (detach mode only):
@@ -60,7 +68,7 @@ All notable changes to the project are recorded in this file.
   - Detached processes now properly return immediately instead of waiting for pipeline EOF
   - Applies selective handle inheritance to avoid unintended handle leakage
 
-## **[1.0.0] - 2025-12-04**
+## [1.0.0] - 2025-12-04
 
 ### Added
 
