@@ -220,15 +220,15 @@ endif
 test-integration: $(TARGET)
 	@echo "Running integration tests..."
 	@if command -v pwsh >/dev/null 2>&1; then \
-	  echo " Using pwsh"; \
-	  pwsh -NoLogo -NonInteractive -ExecutionPolicy Bypass \
-	    -File $(TEST_DIR)/test_basic.ps1 \
-	    -BinPath "$(PROJECT_DIR)/$(TARGET)"; \
+		echo " Using pwsh"; \
+		pwsh -NoProfile -NoLogo -NonInteractive -ExecutionPolicy Bypass \
+			-File $(TEST_DIR)/test_basic.ps1 \
+			-BinPath "$(PROJECT_DIR)/$(TARGET)"; \
 	elif command -v powershell >/dev/null 2>&1; then \
-	  echo " Using powershell"; \
-	  powershell -NoLogo -NonInteractive -ExecutionPolicy Bypass \
-	    -File $(TEST_DIR)/test_basic.ps1 \
-	    -BinPath "$(PROJECT_DIR)/$(TARGET)"; \
+		echo " Using powershell"; \
+		powershell -NoProfile -NoLogo -NonInteractive -ExecutionPolicy Bypass \
+			-File $(TEST_DIR)/test_basic.ps1 \
+			-BinPath "$(PROJECT_DIR)/$(TARGET)"; \
 	else \
 	  echo " No PowerShell host found (pwsh/powershell); skipping integration tests."; \
 	  exit 0; \
