@@ -30,4 +30,8 @@ int wh_map_start_error(DWORD err);
 // Opening nohup.out with fallback to %HOME%/%USERPROFILE%
 HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa);
 
+// Local regular files only; reject reparsing throughout the path. Exclusive
+// creation never replaces an existing file. Returned handle is not inheritable.
+HANDLE wh_open_file(const char *path, bool exclusive);
+
 #endif // WINNOHUP_INTERNAL_H

@@ -19,6 +19,10 @@ jobs:
           persist-credentials: false
       - name: Build current toolchain image
         run: docker build --pull -t winnohup-builder .
+      - name: Record exact builder identity and packages
+        run: |
+          docker image inspect --format '{{.Id}}' winnohup-builder > builder-image-id.txt
+          docker run --rm winnohup-builder dpkg-query -W > builder-packages.txt
       - name: Scan exact builder image for CVEs
         id: scan
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
@@ -35,7 +39,10 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: builder-cves
-          path: builder-cves.json
+          path: |
+            builder-cves.json
+            builder-image-id.txt
+            builder-packages.txt
           if-no-files-found: warn
       - name: Cross-compile application and native test executables
         shell: bash
@@ -59,4 +66,5 @@ jobs:
             build-cross/tests_unit.exe
             build-cross/tests_process.exe
             build-cross/tests_shell.exe
+            build-cross/tests_security.exe
           if-no-files-found: error

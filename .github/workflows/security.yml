@@ -27,6 +27,17 @@ jobs:
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           category: /language:c-cpp
+  msvc-analysis:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Configure native static analysis
+        run: cmake -S . -B build-analysis -A x64 -DBUILD_TESTING=OFF -DWINNOHUP_STATIC_ANALYSIS=ON
+      - name: Analyze application with warnings as errors
+        run: cmake --build build-analysis --config Debug --parallel
   builder-cves:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

@@ -88,18 +88,13 @@ int wh_map_start_error(DWORD err) {
 }
 
 HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa) {
-    HANDLE h = CreateFileA(
-        "nohup.out",
-        FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        sa,
-        OPEN_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        NULL
-    );
+    (void)sa; // Process creation duplicates only the selected standard handles.
+    HANDLE h = wh_open_file("nohup.out", false);
     if (h != INVALID_HANDLE_VALUE) {
         return h;
     }
+    if (GetLastError() == ERROR_CANT_ACCESS_FILE || GetLastError() == ERROR_INVALID_NAME ||
+        GetLastError() == ERROR_REPARSE_POINT_ENCOUNTERED) return INVALID_HANDLE_VALUE;
 
     char path[MAX_PATH] = {0};
     const char *home = getenv("HOME");
@@ -109,15 +104,7 @@ HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa) {
 
     if (home && *home) {
         snprintf(path, sizeof(path), "%s\\nohup.out", home);
-        h = CreateFileA(
-            path,
-            FILE_APPEND_DATA,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            sa,
-            OPEN_ALWAYS,
-            FILE_ATTRIBUTE_NORMAL,
-            NULL
-        );
+        h = wh_open_file(path, false);
         if (h != INVALID_HANDLE_VALUE) {
             return h;
         }

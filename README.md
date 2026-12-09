@@ -92,8 +92,17 @@ checksums. CI configuration does not itself publish a release from a branch.
 
 ### Security checks
 
+See [SECURITY.md](SECURITY.md) for the trust model, file-opening restrictions and
+security finding review policy. `--pidfile` now requires a new destination and
+refuses existing files before starting the command. Native log/PID paths must
+be local and must not traverse symbolic links or junctions; logs with multiple
+hard links are rejected. Shell-provided redirection handles retain their behavior.
+
 - Grype scans the exact Docker builder image and fails on HIGH/CRITICAL CVEs,
   including findings without an available fix. JSON evidence is retained.
+- MSVC Debug/Release tests run independently of the Docker CVE gate. A failed
+  image scan still blocks the release and packaged MinGW testing.
+- A separate MSVC `/analyze` and `/sdl` build treats diagnostics as errors.
 - CodeQL builds the application on Windows and runs the C/C++ `security-extended`
   queries. Findings are visible in GitHub code scanning; a successful analysis
   job means analysis completed, not that all alerts were resolved. Configure

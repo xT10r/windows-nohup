@@ -48,7 +48,7 @@ static void print_usage(const char *prog) {
         "      --detach              Detach: return immediately after starting COMMAND\n"
         "      --pid-stdout          In detach mode: print child PID to stdout\n"
         "      --pid-stderr          In detach mode: print child PID to stderr\n"
-        "      --pidfile <path>      In detach mode: write child PID to file (highest priority)\n"
+        "      --pidfile <path>      In detach mode: create a new PID file (never overwrite)\n"
         "      --                    End option parsing\n"
         "      --help                Display this help and exit\n"
         "      --version             Display version information and exit\n\n"
@@ -63,26 +63,11 @@ static void print_version(void) {
     fprintf(stdout, "%s (Windows)\n", WINNOHUP_VERSION);
 }
 
-static int write_pidfile(const char *path, DWORD pid) {
-    if (!path || !*path) { SetLastError(ERROR_INVALID_NAME); return 0; }
-
-    HANDLE h = CreateFileA(
-        path,
-        GENERIC_WRITE,
-        FILE_SHARE_READ,
-        NULL,
-        CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        NULL
-    );
-    if (h == INVALID_HANDLE_VALUE) {
-        return 0;
-    }
-
+static int write_pidfile(HANDLE h, DWORD pid) {
     char buf[64];
     int n = snprintf(buf, sizeof(buf), "%lu\n", (unsigned long)pid);
     if (n < 0) {
-        CloseHandle(h);
+        SetLastError(ERROR_INVALID_DATA);
         return 0;
     }
 
@@ -91,7 +76,6 @@ static int write_pidfile(const char *path, DWORD pid) {
     BOOL ok = WriteFile(h, buf, to_write, &written, NULL);
     DWORD error = ok ? (written == to_write ? ERROR_SUCCESS : ERROR_WRITE_FAULT) : GetLastError();
     if (!error && !FlushFileBuffers(h)) error = GetLastError();
-    CloseHandle(h);
     if (error) SetLastError(error);
     return error == ERROR_SUCCESS;
 }
@@ -275,8 +259,7 @@ int main(int argc, char **argv) {
     // If detaching and stdout/stderr are pipes, redirect to NUL instead.
     // -----------------------------
     if (force_nohup_out || output_path) {
-        hNohup = output_path ? CreateFileA(output_path, FILE_APPEND_DATA,
-            FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) :
+        hNohup = output_path ? wh_open_file(output_path, false) :
             wh_open_nohup_file(&sa);
         if (hNohup == INVALID_HANDLE_VALUE) {
             fprintf(stderr, "winnohup: failed to open output file '%s' (error %lu)\n",
@@ -378,7 +361,15 @@ int main(int argc, char **argv) {
     } else {
         // Detached: return immediately after spawning.
         DWORD pid = 0;
-        int r = wh_spawn_process(application, cmdline, true, hInChild, hOutChild, hErrChild, &pid);
+        HANDLE pidfile = pid_mode == PID_FILE ? wh_open_file(pidfile_path, true) : INVALID_HANDLE_VALUE;
+        int r;
+        if (pid_mode == PID_FILE && pidfile == INVALID_HANDLE_VALUE) {
+            fprintf(stderr, "winnohup: cannot create new pidfile '%s' (error %lu); command not started\n",
+                    pidfile_path, (unsigned long)GetLastError());
+            exit_code = 125;
+            goto parent_cleanup;
+        }
+        r = wh_spawn_process(application, cmdline, true, hInChild, hOutChild, hErrChild, &pid);
         if (r != 0) {
             DWORD err = GetLastError();
             fprintf(stderr, "winnohup: failed to start command (error %lu)\n",
@@ -387,7 +378,7 @@ int main(int argc, char **argv) {
         } else {
             // PID reporting (detach mode only)
             if (pid_mode == PID_FILE) {
-                if (!write_pidfile(pidfile_path, pid)) {
+                if (!write_pidfile(pidfile, pid)) {
                     fprintf(stderr, "winnohup: failed to write pidfile '%s' (error %lu)\n",
                             pidfile_path ? pidfile_path : "",
                             (unsigned long)GetLastError());
@@ -399,9 +390,18 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "%lu\n", (unsigned long)pid);
             }
         }
+        if (pidfile != INVALID_HANDLE_VALUE) {
+            if (exit_code != 0) {
+                FILE_DISPOSITION_INFO disposition = {TRUE};
+                if (!SetFileInformationByHandle(pidfile, FileDispositionInfo, &disposition, sizeof(disposition)))
+                    fprintf(stderr, "winnohup: cannot remove incomplete pidfile (error %lu)\n", (unsigned long)GetLastError());
+            }
+            CloseHandle(pidfile);
+        }
     }
 
     // Parent cleanup
+parent_cleanup:
     if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
     if (hNohup != INVALID_HANDLE_VALUE) CloseHandle(hNohup);
     if (hNulErrOwned != INVALID_HANDLE_VALUE) CloseHandle(hNulErrOwned);

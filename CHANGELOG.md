@@ -6,6 +6,10 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Added
 
+- Native file-security regressions for existing files, hard links, symbolic
+  links, junctions, read-only output and unsupported file namespaces.
+- Independent MSVC static analysis and a documented security review policy.
+
 - Native `--output <path>` logging for foreground and detached children across shells.
 - C++ shell matrix for cmd, Windows PowerShell, pwsh (default/Legacy/Standard),
   Git Bash, and nested command interpreters.
@@ -19,6 +23,12 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Changed
 
+- Run native Windows tests independently of the builder CVE gate. Require
+  symbolic-link coverage in CI, retain builder identity/package evidence and
+  install available Debian security updates during image creation.
+- Native log and PID destinations accept local regular files only; reject
+  filesystem reparsing, network/device paths and alternate data streams.
+
 - Make targets delegate to CMake; builds track dependencies instead of deleting
   object files before compilation. Warnings are treated as errors.
 - CI uses pinned action revisions, scoped permissions, timeouts and native tests
@@ -28,6 +38,9 @@ All notable changes to this project are recorded here, grouped by release.
   of a custom extraction script.
 
 ### Fixed
+
+- Create PID files exclusively before process startup instead of truncating an
+  existing file after startup. Reject linked log destinations before writing.
 
 - Preserve empty arguments, spaces, embedded quotes and trailing backslashes;
   resolve the executable separately from its command line.

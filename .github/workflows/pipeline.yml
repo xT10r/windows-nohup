@@ -45,9 +45,11 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.meta.outputs.version }}
-  tests:
-    needs: [meta, build]
+  native-tests:
     uses: ./.github/workflows/tests.yml
+  packaged-tests:
+    needs: [meta, build]
+    uses: ./.github/workflows/packaged-tests.yml
     with:
       version: ${{ needs.meta.outputs.version }}
   security:
@@ -56,7 +58,7 @@ jobs:
       contents: read
       security-events: write
   release:
-    needs: [meta, build, tests, security]
+    needs: [meta, quality, build, native-tests, packaged-tests, security]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
