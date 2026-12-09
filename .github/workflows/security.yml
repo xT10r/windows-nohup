@@ -21,12 +21,20 @@ jobs:
         with:
           languages: c-cpp
           build-mode: manual
-          queries: security-extended
+          queries: security-extended,./.github/codeql
       - run: cmake -S . -B build -A x64 -DBUILD_TESTING=OFF
       - run: cmake --build build --config Release --parallel
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           category: /language:c-cpp
+          output: codeql-results
+      - name: Retain code analysis evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: codeql-results
+          path: codeql-results/*.sarif
+          if-no-files-found: warn
   msvc-analysis:
     runs-on: windows-2025
     timeout-minutes: 15

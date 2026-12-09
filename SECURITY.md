@@ -68,6 +68,13 @@ After `main` has a baseline analysis, add a native `code_scanning` ruleset rule
 with the chosen alert severity thresholds; that rule requires base and head
 analysis. Do not treat a missing baseline as a clean scan.
 
+The standard C/C++ path-injection query does not model `NtCreateFile`. The local
+CodeQL pack explicitly tracks external inputs to `wh_open_file` so changing the
+Windows API cannot silently remove that review surface. Its findings require
+contextual triage: local-file and no-reparse controls do not authorize the caller
+or confine destinations to an application-specific directory. Retain the SARIF
+results and do not dismiss these findings solely because functional tests pass.
+
 ## Verification and supply chain
 
 Native C++/WinAPI tests cover existing PID-file preservation, hard links, junctions,

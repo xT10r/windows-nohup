@@ -6,6 +6,8 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Added
 
+- Project-specific CodeQL flow checks for native file destinations, retaining
+  visibility when the Windows file API changes.
 - Native file-security regressions for existing files, hard links, symbolic
   links, junctions, read-only output and unsupported file namespaces.
 - Independent MSVC static analysis and a documented security review policy.
