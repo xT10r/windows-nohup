@@ -4,6 +4,41 @@ All notable changes to this project are recorded here, grouped by release.
 
 ## [Unreleased]
 
+### Added
+
+- Native `--output <path>` logging for foreground and detached children across shells.
+- C++ shell matrix for cmd, Windows PowerShell, pwsh (default/Legacy/Standard),
+  Git Bash, and nested command interpreters.
+- Optional Windows Terminal window-closure tests for foreground and detached children,
+  console stdin EOF, automatic `nohup.out` and output surviving terminal closure.
+- CMake/CTest/CPack build, C unit tests and isolated C++/WinAPI process tests.
+- Windows MSVC Debug/Release validation and execution of cross-built tests against
+  the exact packaged MinGW executable.
+- Builder-image CVE checks with Grype, weekly security scans, Windows CodeQL
+  analysis, Dependabot updates and release ZIP SHA256 checksums.
+
+### Changed
+
+- Make targets delegate to CMake; builds track dependencies instead of deleting
+  object files before compilation. Warnings are treated as errors.
+- CI uses pinned action revisions, scoped permissions, timeouts and native tests
+  without PowerShell test scripts. Release notes are validated before publication.
+- Documented test coverage, shell quoting and security-scanning limitations.
+- Read and validate prepared release notes with `changelog-reader-action` instead
+  of a custom extraction script.
+
+### Fixed
+
+- Preserve empty arguments, spaces, embedded quotes and trailing backslashes;
+  resolve the executable separately from its command line.
+- Reject recursive invocation by resolved executable path.
+- Restrict inherited handles in both launch modes, close detached output handles,
+  and preserve Windows launch errors while cleaning up process attributes.
+- Report invalid executable images without opening Windows error dialogs.
+- Preserve full Windows child exit codes and reject unknown CLI options.
+- Correct PowerShell examples that assigned to the read-only `$PID` variable and
+  repair the stray Markdown code fence in README.
+
 ## [1.1.0] - 2026-01-29
 
 ### Added
