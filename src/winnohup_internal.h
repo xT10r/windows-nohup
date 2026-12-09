@@ -15,8 +15,11 @@ int wh_is_console(HANDLE h);
 
 int wh_is_pipe(HANDLE h);
 
-// Building "raw" command line from argv (without auto-quoting)
+// Encode argv using the Windows CRT quoting rules. Caller frees the result.
 char *wh_build_cmdline(int argc, char **argv);
+
+// Resolve the executable separately from its arguments. Caller frees the result.
+char *wh_resolve_command(const char *command);
 
 // Comparing the base name of exe and the command string
 int wh_same_basename(const char *path, const char *cmd);

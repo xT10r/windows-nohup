@@ -40,7 +40,7 @@ release: LDFLAGS += -s -Wl,--strip-all
 release: all
 
 # Sources
-SRCS     := $(SRC_DIR)/winnohup.c $(SRC_DIR)/winnohup_internal.c
+SRCS     := $(SRC_DIR)/winnohup.c $(SRC_DIR)/winnohup_internal.c $(SRC_DIR)/winnohup_process.c
 OBJS     := $(SRCS:.c=.o)
 
 # Unit
@@ -91,7 +91,7 @@ DOCKER_IMAGE ?= winnohup-builder
 
 # PROJECT_DIR:
 #   - under Linux/WSL/macOS: normal Unix path
-#   - under Windows (MSYS2/MinGW): convert to Windows path C:\... for Docker Desktop
+#   - under Windows (MSYS2/MinGW): convert to a Windows path for Docker Desktop
 ifeq ($(IS_WINDOWS),1)
     PROJECT_DIR := $(shell cygpath -w '$(CURDIR)')
     # Completely disable argument auto-conversion for docker

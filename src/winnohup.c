@@ -26,11 +26,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
-#include <stdarg.h>
 
 #include "winnohup_internal.h"
+#include "winnohup_process.h"
 
-bool verbose = false;
 
 typedef enum {
     PID_NONE = 0,
@@ -45,10 +44,12 @@ static void print_usage(const char *prog) {
         "Run COMMAND, ignoring hangup signals (GNU nohup-like behavior).\n\n"
         "Options:\n"
         "      --force-nohup-out     Force stdout and stderr to be appended to nohup.out\n"
+        "      --output <path>       Append child stdout and stderr directly to a file\n"
         "      --detach              Detach: return immediately after starting COMMAND\n"
         "      --pid-stdout          In detach mode: print child PID to stdout\n"
         "      --pid-stderr          In detach mode: print child PID to stderr\n"
         "      --pidfile <path>      In detach mode: write child PID to file (highest priority)\n"
+        "      --                    End option parsing\n"
         "      --help                Display this help and exit\n"
         "      --version             Display version information and exit\n\n"
         "Notes:\n"
@@ -62,25 +63,8 @@ static void print_version(void) {
     fprintf(stdout, "%s (Windows)\n", WINNOHUP_VERSION);
 }
 
-static HANDLE dup_inheritable(HANDLE h) {
-    if (!h || h == INVALID_HANDLE_VALUE) return INVALID_HANDLE_VALUE;
-
-    HANDLE cur = GetCurrentProcess();
-    HANDLE dup = INVALID_HANDLE_VALUE;
-
-    if (!DuplicateHandle(
-            cur, h,
-            cur, &dup,
-            0,
-            TRUE,                   // inheritable for the child
-            DUPLICATE_SAME_ACCESS)) {
-        return INVALID_HANDLE_VALUE;
-    }
-    return dup;
-}
-
 static int write_pidfile(const char *path, DWORD pid) {
-    if (!path || !*path) return 0;
+    if (!path || !*path) { SetLastError(ERROR_INVALID_NAME); return 0; }
 
     HANDLE h = CreateFileA(
         path,
@@ -105,174 +89,22 @@ static int write_pidfile(const char *path, DWORD pid) {
     DWORD to_write = (DWORD)strlen(buf);
     DWORD written = 0;
     BOOL ok = WriteFile(h, buf, to_write, &written, NULL);
-    BOOL flushed = FlushFileBuffers(h);
+    DWORD error = ok ? (written == to_write ? ERROR_SUCCESS : ERROR_WRITE_FAULT) : GetLastError();
+    if (!error && !FlushFileBuffers(h)) error = GetLastError();
     CloseHandle(h);
-
-    return (ok && written == to_write && flushed) ? 1 : 0;
-}
-
-// Launch child in foreground (GNU-like): wait for completion, do not print PID.
-static int spawn_foreground(const char *cmdline, HANDLE hInChild, HANDLE hOutChild, HANDLE hErrChild, DWORD *exit_code_out) {
-    STARTUPINFOA si;
-    PROCESS_INFORMATION pi;
-    ZeroMemory(&si, sizeof(si));
-    ZeroMemory(&pi, sizeof(pi));
-
-    si.cb      = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput  = hInChild;
-    si.hStdOutput = hOutChild;
-    si.hStdError  = hErrChild;
-
-    DWORD creation_flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
-
-    BOOL ok = CreateProcessA(
-        NULL,
-        (LPSTR)cmdline,
-        NULL, NULL,
-        TRUE,                 // inherit handles (GNU-like, foreground)
-        creation_flags,
-        NULL,
-        NULL,
-        &si,
-        &pi
-    );
-
-    if (!ok) {
-        return -1;
-    }
-
-    // Wait until the child exits.
-    WaitForSingleObject(pi.hProcess, INFINITE);
-
-    DWORD code = 0;
-    if (!GetExitCodeProcess(pi.hProcess, &code)) {
-        code = 1;
-    }
-
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-
-    if (exit_code_out) {
-        *exit_code_out = code;
-    }
-    return 0;
-}
-
-// Launch child detached: return immediately. Limit handle inheritance to std handles only.
-static int spawn_detached(const char *cmdline, HANDLE hInChild, HANDLE hOutChild, HANDLE hErrChild, DWORD *pid_out) {
-    int rc = -1;
-
-    HANDLE hInDup  = INVALID_HANDLE_VALUE;
-    HANDLE hOutDup = INVALID_HANDLE_VALUE;
-    HANDLE hErrDup = INVALID_HANDLE_VALUE;
-
-    STARTUPINFOEXA sx;
-    PROCESS_INFORMATION pi;
-    ZeroMemory(&sx, sizeof(sx));
-    ZeroMemory(&pi, sizeof(pi));
-
-    // Duplicate handles so they are inheritable and can be placed into HANDLE_LIST.
-    hInDup  = dup_inheritable(hInChild);
-    hOutDup = dup_inheritable(hOutChild);
-    hErrDup = dup_inheritable(hErrChild);
-
-    if (hInDup == INVALID_HANDLE_VALUE ||
-        hOutDup == INVALID_HANDLE_VALUE ||
-        hErrDup == INVALID_HANDLE_VALUE) {
-        goto cleanup;
-    }
-
-    sx.StartupInfo.cb = sizeof(sx);
-    sx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    sx.StartupInfo.hStdInput  = hInDup;
-    sx.StartupInfo.hStdOutput = hOutDup;
-    sx.StartupInfo.hStdError  = hErrDup;
-
-    // Query required size for the attribute list.
-    SIZE_T attr_size = 0;
-    SetLastError(ERROR_SUCCESS);
-    BOOL probe_ok = InitializeProcThreadAttributeList(NULL, 1, 0, &attr_size);
-    DWORD probe_err = GetLastError();
-    if (probe_ok || probe_err != ERROR_INSUFFICIENT_BUFFER || attr_size == 0) {
-        goto cleanup;
-    }
-
-    sx.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST)HeapAlloc(GetProcessHeap(), 0, attr_size);
-    if (!sx.lpAttributeList) {
-        goto cleanup;
-    }
-
-    if (!InitializeProcThreadAttributeList(sx.lpAttributeList, 1, 0, &attr_size)) {
-        goto cleanup;
-    }
-
-    // Build a unique handle list (duplicates are harmless but keeping it clean costs nothing).
-    HANDLE inherit_list[3];
-    DWORD inherit_count = 0;
-
-    inherit_list[inherit_count++] = hInDup;
-    if (hOutDup != hInDup) inherit_list[inherit_count++] = hOutDup;
-    if (hErrDup != hInDup && hErrDup != hOutDup) inherit_list[inherit_count++] = hErrDup;
-
-    if (!UpdateProcThreadAttribute(
-            sx.lpAttributeList,
-            0,
-            PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-            inherit_list,
-            (SIZE_T)(inherit_count * sizeof(HANDLE)),
-            NULL,
-            NULL)) {
-        goto cleanup;
-    }
-
-    DWORD creation_flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | EXTENDED_STARTUPINFO_PRESENT | DETACHED_PROCESS;
-
-    BOOL ok = CreateProcessA(
-        NULL,
-        (LPSTR)cmdline,
-        NULL, NULL,
-        TRUE,                 // must be TRUE when using HANDLE_LIST
-        creation_flags,
-        NULL,
-        NULL,
-        &sx.StartupInfo,
-        &pi
-    );
-
-    if (!ok) {
-        goto cleanup;
-    }
-
-    if (pid_out) {
-        *pid_out = pi.dwProcessId;
-    }
-
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-
-    rc = 0;
-
-cleanup:
-    if (sx.lpAttributeList) {
-        DeleteProcThreadAttributeList(sx.lpAttributeList);
-        HeapFree(GetProcessHeap(), 0, sx.lpAttributeList);
-        sx.lpAttributeList = NULL;
-    }
-
-    if (hInDup  != INVALID_HANDLE_VALUE) CloseHandle(hInDup);
-    if (hOutDup != INVALID_HANDLE_VALUE) CloseHandle(hOutDup);
-    if (hErrDup != INVALID_HANDLE_VALUE) CloseHandle(hErrDup);
-
-    return rc;
+    if (error) SetLastError(error);
+    return error == ERROR_SUCCESS;
 }
 
 int main(int argc, char **argv) {
+    // Invalid images and unavailable media must report an error, never open a GUI dialog.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     bool force_nohup_out = false;
     bool detach = false;
 
     PidMode pid_mode = PID_NONE;
     const char *pidfile_path = NULL;
+    const char *output_path = NULL;
 
     int cmd_start = 1;
 
@@ -294,6 +126,15 @@ int main(int argc, char **argv) {
             continue;
         }
 
+        if (strcmp(arg, "--output") == 0) {
+            if (cmd_start + 1 >= argc || !*argv[cmd_start + 1]) {
+                fprintf(stderr, "winnohup: --output requires a nonempty path argument\n");
+                return 125;
+            }
+            output_path = argv[cmd_start + 1];
+            cmd_start += 2;
+            continue;
+        }
         if (strcmp(arg, "--pidfile") == 0) {
             if (cmd_start + 1 >= argc) {
                 fprintf(stderr, "winnohup: --pidfile requires a path argument\n");
@@ -331,6 +172,11 @@ int main(int argc, char **argv) {
             return 0;
         }
 
+        if (strcmp(arg, "--") == 0) { ++cmd_start; break; }
+        if (arg[0] == '-') {
+            fprintf(stderr, "winnohup: unknown option '%s'\n", arg);
+            return 125;
+        }
         break; // remaining arguments are the command
     }
 
@@ -339,22 +185,27 @@ int main(int argc, char **argv) {
         return 125; // incorrect usage
     }
 
+    if (output_path && force_nohup_out) {
+        fprintf(stderr, "winnohup: --output and --force-nohup-out cannot be combined\n");
+        return 125;
+    }
     if (pid_mode != PID_NONE && !detach) {
         fprintf(stderr, "winnohup: PID options require --detach\n");
         return 125;
     }
 
-    // -----------------------------
-    // Protection from recursive invocation
-    // -----------------------------
-    {
-        char self_path[MAX_PATH];
-        if (GetModuleFileNameA(NULL, self_path, MAX_PATH) != 0) {
-            if (wh_same_basename(self_path, argv[cmd_start])) {
-                fprintf(stderr, "winnohup: refusing to recursively invoke itself\n");
-                return 125;
-            }
-        }
+    char *application = wh_resolve_command(argv[cmd_start]);
+    if (!application) {
+        DWORD err = GetLastError();
+        fprintf(stderr, "winnohup: cannot resolve command (error %lu)\n", (unsigned long)err);
+        return wh_map_start_error(err);
+    }
+    char self_path[32768];
+    if (GetModuleFileNameA(NULL, self_path, sizeof(self_path)) &&
+        _stricmp(self_path, application) == 0) {
+        fprintf(stderr, "winnohup: refusing to recursively invoke itself\n");
+        free(application);
+        return 125;
     }
 
     // -----------------------------
@@ -363,6 +214,7 @@ int main(int argc, char **argv) {
     char *cmdline = wh_build_cmdline(argc - cmd_start, &argv[cmd_start]);
     if (!cmdline) {
         fprintf(stderr, "winnohup: out of memory while building command line\n");
+        free(application);
         return 125;
     }
 
@@ -386,6 +238,7 @@ int main(int argc, char **argv) {
 
     HANDLE hNulIn = INVALID_HANDLE_VALUE;
     HANDLE hNohup = INVALID_HANDLE_VALUE;
+    HANDLE hNulErrOwned = INVALID_HANDLE_VALUE;
 
     // Inheritable handles (for files we open ourselves)
     SECURITY_ATTRIBUTES sa;
@@ -396,7 +249,7 @@ int main(int argc, char **argv) {
     // -----------------------------
     // stdin: if console -> NUL
     // -----------------------------
-    if (in_is_console) {
+    if (in_is_console || !hIn || hIn == INVALID_HANDLE_VALUE) {
         hNulIn = CreateFileA(
             "NUL",
             GENERIC_READ,
@@ -409,6 +262,7 @@ int main(int argc, char **argv) {
         if (hNulIn == INVALID_HANDLE_VALUE) {
             fprintf(stderr, "winnohup: failed to open NUL for stdin (error %lu)\n",
                     (unsigned long)GetLastError());
+            free(application);
             free(cmdline);
             return 125;
         }
@@ -420,12 +274,15 @@ int main(int argc, char **argv) {
     // In detach mode, avoid inheriting pipes from PowerShell (would cause wait-for-EOF).
     // If detaching and stdout/stderr are pipes, redirect to NUL instead.
     // -----------------------------
-    if (force_nohup_out) {
-        hNohup = wh_open_nohup_file(&sa);
+    if (force_nohup_out || output_path) {
+        hNohup = output_path ? CreateFileA(output_path, FILE_APPEND_DATA,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) :
+            wh_open_nohup_file(&sa);
         if (hNohup == INVALID_HANDLE_VALUE) {
-            fprintf(stderr, "winnohup: failed to open nohup.out (error %lu)\n",
-                    (unsigned long)GetLastError());
+            fprintf(stderr, "winnohup: failed to open output file '%s' (error %lu)\n",
+                    output_path ? output_path : "nohup.out", (unsigned long)GetLastError());
             if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
+            free(application);
             free(cmdline);
             return 125;
         }
@@ -433,7 +290,7 @@ int main(int argc, char **argv) {
         hErrChild = hNohup;
     } else {
         // In detach mode, if stdout is a pipe, redirect to NUL to avoid PowerShell waiting for EOF
-        if (detach && out_is_pipe) {
+        if ((detach && out_is_pipe) || !hOut || hOut == INVALID_HANDLE_VALUE) {
             HANDLE hNulOut = CreateFileA(
                 "NUL",
                 GENERIC_READ | GENERIC_WRITE,
@@ -443,6 +300,12 @@ int main(int argc, char **argv) {
                 FILE_ATTRIBUTE_NORMAL,
                 NULL
             );
+            if (hNulOut == INVALID_HANDLE_VALUE) {
+                fprintf(stderr, "winnohup: failed to open NUL for stdout\n");
+                if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
+                free(application); free(cmdline);
+                return 125;
+            }
             if (hNulOut != INVALID_HANDLE_VALUE) {
                 hOutChild = hNulOut;
                 if (hNohup == INVALID_HANDLE_VALUE) {
@@ -456,6 +319,7 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "winnohup: failed to open nohup.out (error %lu)\n",
                         (unsigned long)GetLastError());
                 if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
+                free(application);
                 free(cmdline);
                 return 125;
             }
@@ -463,7 +327,7 @@ int main(int argc, char **argv) {
         }
 
         // stderr: if detaching and pipe, redirect to NUL; else if console, redirect to stdout
-        if (detach && err_is_pipe) {
+        if ((detach && err_is_pipe) || !hErr || hErr == INVALID_HANDLE_VALUE) {
             HANDLE hNulErr = CreateFileA(
                 "NUL",
                 GENERIC_READ | GENERIC_WRITE,
@@ -473,10 +337,19 @@ int main(int argc, char **argv) {
                 FILE_ATTRIBUTE_NORMAL,
                 NULL
             );
+            if (hNulErr == INVALID_HANDLE_VALUE) {
+                fprintf(stderr, "winnohup: failed to open NUL for stderr\n");
+                if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
+                if (hNohup != INVALID_HANDLE_VALUE) CloseHandle(hNohup);
+                free(application); free(cmdline);
+                return 125;
+            }
             if (hNulErr != INVALID_HANDLE_VALUE) {
                 hErrChild = hNulErr;
                 if (hNohup == INVALID_HANDLE_VALUE) {
                     hNohup = hNulErr; // track for cleanup
+                } else {
+                    hNulErrOwned = hNulErr;
                 }
             }
         } else if (err_is_console) {
@@ -492,7 +365,7 @@ int main(int argc, char **argv) {
     if (!detach) {
         // Foreground (GNU-like): wait for completion, do not print PID.
         DWORD child_exit = 0;
-        int r = spawn_foreground(cmdline, hInChild, hOutChild, hErrChild, &child_exit);
+        int r = wh_spawn_process(application, cmdline, false, hInChild, hOutChild, hErrChild, &child_exit);
         if (r != 0) {
             DWORD err = GetLastError();
             fprintf(stderr, "winnohup: failed to start command (error %lu)\n",
@@ -500,12 +373,12 @@ int main(int argc, char **argv) {
             exit_code = wh_map_start_error(err);
         } else {
             // GNU nohup returns the child's exit code.
-            exit_code = (int)(child_exit & 0xFF);
+            exit_code = (int)child_exit;
         }
     } else {
         // Detached: return immediately after spawning.
         DWORD pid = 0;
-        int r = spawn_detached(cmdline, hInChild, hOutChild, hErrChild, &pid);
+        int r = wh_spawn_process(application, cmdline, true, hInChild, hOutChild, hErrChild, &pid);
         if (r != 0) {
             DWORD err = GetLastError();
             fprintf(stderr, "winnohup: failed to start command (error %lu)\n",
@@ -531,6 +404,8 @@ int main(int argc, char **argv) {
     // Parent cleanup
     if (hNulIn != INVALID_HANDLE_VALUE) CloseHandle(hNulIn);
     if (hNohup != INVALID_HANDLE_VALUE) CloseHandle(hNohup);
+    if (hNulErrOwned != INVALID_HANDLE_VALUE) CloseHandle(hNulErrOwned);
+    free(application);
     free(cmdline);
 
     return exit_code;

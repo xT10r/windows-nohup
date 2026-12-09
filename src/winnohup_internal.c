@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include "winnohup_internal.h"
 
 int wh_is_console(HANDLE h) {
@@ -18,20 +19,55 @@ int wh_is_pipe(HANDLE h) {
 }
 
 char *wh_build_cmdline(int argc, char **argv) {
+    if (argc < 1 || !argv) return NULL;
     size_t len = 0;
     for (int i = 0; i < argc; ++i) {
-        len += strlen(argv[i]) + 1;
+        size_t n = strlen(argv[i]);
+        if (len > SIZE_MAX - 4 || n > (SIZE_MAX - len - 4) / 2) return NULL;
+        len += 2 * n + 3;
     }
 
     char *cmd = (char *)malloc(len + 1);
     if (!cmd) return NULL;
 
-    cmd[0] = '\0';
+    char *out = cmd;
     for (int i = 0; i < argc; ++i) {
-        strcat(cmd, argv[i]);
-        if (i != argc - 1) strcat(cmd, " ");
+        const char *s = argv[i];
+        int quote = !*s || strpbrk(s, " \t\n\v\"") != NULL;
+        if (i) *out++ = ' ';
+        if (!quote) {
+            while (*s) *out++ = *s++;
+            continue;
+        }
+        *out++ = '"';
+        for (;;) {
+            size_t slashes = 0;
+            while (*s == '\\') { ++slashes; ++s; }
+            size_t count = (*s == '"' || !*s) ? 2 * slashes : slashes;
+            while (count--) *out++ = '\\';
+            if (!*s) break;
+            if (*s == '"') *out++ = '\\';
+            *out++ = *s++;
+        }
+        *out++ = '"';
     }
+    *out = '\0';
     return cmd;
+}
+
+char *wh_resolve_command(const char *command) {
+    DWORD needed = SearchPathA(NULL, command, ".exe", 0, NULL, NULL);
+    if (!needed) return NULL;
+    char *path = (char *)malloc((size_t)needed + 1);
+    if (!path) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return NULL; }
+    DWORD copied = SearchPathA(NULL, command, ".exe", needed + 1, path, NULL);
+    if (!copied || copied > needed) {
+        DWORD err = copied ? ERROR_INSUFFICIENT_BUFFER : GetLastError();
+        free(path);
+        SetLastError(err);
+        return NULL;
+    }
+    return path;
 }
 
 int wh_same_basename(const char *path, const char *cmd) {
