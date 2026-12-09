@@ -19,3 +19,11 @@ NUL
 # IDE and editor files
 .vscode/
 .TODO
+.harness/
+.ignore
+# CMake builds and local verification tools
+/build*/
+/.tools/
+
+# Python tooling cache
+__pycache__/

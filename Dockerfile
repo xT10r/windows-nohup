@@ -1,24 +1,8 @@
-# syntax=docker/dockerfile:1.7
-# ------------------------------------------------------------------------
-# winnohup-builder — сборка winnohup.exe для Windows (windows/amd64)
-# Среда: Debian + mingw-w64 (x86_64-w64-mingw32-gcc)
-# ------------------------------------------------------------------------
-
-FROM debian:trixie-slim AS builder
-
-ENV DEBIAN_FRONTEND=noninteractive \
-    MINGW_TRIPLET=x86_64-w64-mingw32 \
-    CC=x86_64-w64-mingw32-gcc \
-    WORKDIR=/workspace
-
-WORKDIR ${WORKDIR}
-
+# Cross-compilation toolchain; generated PE executables must be tested on Windows.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS builder
+ENV DEBIAN_FRONTEND=noninteractive
+WORKDIR /workspace
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    make \
-    mingw-w64 \
-    gcc-mingw-w64-x86-64 \
-    zip \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* \
-    && ${CC} --version && ${MINGW_TRIPLET}-windres --version
+    ca-certificates cmake ninja-build make \
+    gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
+    && rm -rf /var/lib/apt/lists/*
