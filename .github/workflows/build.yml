@@ -1,4 +1,4 @@
-name: Cross-build
+name: Cross-build and CVE scan
 on:
   workflow_call:
     inputs:
@@ -19,6 +19,24 @@ jobs:
           persist-credentials: false
       - name: Build current toolchain image
         run: docker build --pull -t winnohup-builder .
+      - name: Scan exact builder image for CVEs
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          grype-version: v0.122.1
+          image: winnohup-builder
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: false
+          output-format: json
+          output-file: builder-cves.json
+      - name: Retain vulnerability evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: builder-cves
+          path: builder-cves.json
+          if-no-files-found: warn
       - name: Cross-compile application and native test executables
         shell: bash
         run: |

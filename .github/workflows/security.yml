@@ -1,0 +1,52 @@
+name: Application security analysis
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          languages: c-cpp
+          build-mode: manual
+          queries: security-extended
+      - run: cmake -S . -B build -A x64 -DBUILD_TESTING=OFF
+      - run: cmake --build build --config Release --parallel
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          category: /language:c-cpp
+  builder-cves:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: docker build --pull -t winnohup-builder .
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          grype-version: v0.122.1
+          image: winnohup-builder
+          severity-cutoff: high
+          only-fixed: false
+          fail-build: true
+          output-format: json
+          output-file: builder-cves.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: scheduled-builder-cves
+          path: builder-cves.json

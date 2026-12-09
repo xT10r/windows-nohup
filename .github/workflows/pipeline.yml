@@ -50,8 +50,13 @@ jobs:
     uses: ./.github/workflows/tests.yml
     with:
       version: ${{ needs.meta.outputs.version }}
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
   release:
-    needs: [meta, build, tests]
+    needs: [meta, build, tests, security]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
