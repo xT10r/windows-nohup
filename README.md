@@ -13,11 +13,11 @@ Supports two modes:
 
 ### Foreground mode (default)
 
-- If `stdin` is a terminal Р Р†РІР‚В РІР‚в„ў replaced with `NUL`.
-- If `stdout` is a terminal Р Р†РІР‚В РІР‚в„ў redirected to `nohup.out`
+- If `stdin` is a terminal, redirect it to `NUL`.
+- If `stdout` is a terminal, redirect it to `nohup.out`
   (fallback to `%HOME%\nohup.out`, then `%USERPROFILE%` when `HOME` is unset).
-- If `stdout` is already redirected Р Р†РІР‚В РІР‚в„ў preserved; no `nohup.out` is created.
-- If `stderr` is a terminal Р Р†РІР‚В РІР‚в„ў redirected to the same destination as `stdout`.
+- If `stdout` is already redirected, preserve it; no `nohup.out` is created.
+- If `stderr` is a terminal, redirect it to the same destination as `stdout`.
 - `--force-nohup-out` overrides user redirections and writes all output to `nohup.out`.
 - Waits for the child process to complete and returns its exit code (GNU-like semantics).
 
@@ -104,7 +104,8 @@ hard links are rejected. Shell-provided redirection handles retain their behavio
   image scan still blocks the release and packaged MinGW testing.
 - A separate MSVC `/analyze` and `/sdl` build treats diagnostics as errors.
 - CodeQL builds the application on Windows and runs the C/C++ `security-extended`
-  queries plus project-specific native file-destination checks. Findings are visible in GitHub code scanning; a successful analysis
+  queries plus project-specific native file-destination checks. Findings are
+  visible in GitHub code scanning; a successful analysis
   job means analysis completed, not that all alerts were resolved. Configure
   repository code-scanning rules if alerts must block merging.
 - Weekly scans refresh vulnerability intelligence; Dependabot proposes action
