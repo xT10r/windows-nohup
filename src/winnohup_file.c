@@ -25,7 +25,8 @@ HANDLE wh_open_file(const char *path, bool exclusive) {
     if (!path || !*path) goto cleanup;
     if ((path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/')) goto cleanup;
     DWORD needed = GetFullPathNameA(path, 0, NULL, NULL);
-    if (!needed || needed > 32768) goto cleanup;
+    // A local absolute file path needs a drive, separator, name and NUL.
+    if (needed < 5 || needed > 32768) goto cleanup;
     absolute = (char *)malloc(needed);
     if (!absolute) { error = ERROR_NOT_ENOUGH_MEMORY; goto cleanup; }
     DWORD copied = GetFullPathNameA(path, needed, absolute, NULL);
