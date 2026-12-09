@@ -184,9 +184,23 @@ int main(int argc, char **argv) {
         fprintf(stderr, "winnohup: cannot resolve command (error %lu)\n", (unsigned long)err);
         return wh_map_start_error(err);
     }
-    char self_path[32768];
-    if (GetModuleFileNameA(NULL, self_path, sizeof(self_path)) &&
-        _stricmp(self_path, application) == 0) {
+    const DWORD self_capacity = 32768;
+    char *self_path = (char *)malloc(self_capacity);
+    if (!self_path) {
+        fprintf(stderr, "winnohup: out of memory while checking executable identity\n");
+        free(application);
+        return 125;
+    }
+    DWORD self_length = GetModuleFileNameA(NULL, self_path, self_capacity);
+    if (!self_length || self_length >= self_capacity) {
+        fprintf(stderr, "winnohup: cannot determine own executable path\n");
+        free(self_path);
+        free(application);
+        return 125;
+    }
+    bool recursive = _stricmp(self_path, application) == 0;
+    free(self_path);
+    if (recursive) {
         fprintf(stderr, "winnohup: refusing to recursively invoke itself\n");
         free(application);
         return 125;

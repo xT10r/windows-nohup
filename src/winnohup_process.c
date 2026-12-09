@@ -140,9 +140,9 @@ cleanup:
         sx.lpAttributeList = NULL;
     }
 
-    if (hInDup  != INVALID_HANDLE_VALUE) CloseHandle(hInDup);
-    if (hOutDup != INVALID_HANDLE_VALUE) CloseHandle(hOutDup);
-    if (hErrDup != INVALID_HANDLE_VALUE) CloseHandle(hErrDup);
+    if (hInDup && hInDup != INVALID_HANDLE_VALUE) CloseHandle(hInDup);
+    if (hOutDup && hOutDup != INVALID_HANDLE_VALUE) CloseHandle(hOutDup);
+    if (hErrDup && hErrDup != INVALID_HANDLE_VALUE) CloseHandle(hErrDup);
 
     if (rc != 0) SetLastError(saved_error);
     return rc;
