@@ -1,7 +1,8 @@
 # winnohup (windows-nohup) - lightweight GNU `nohup` alternative for Windows
 
 `winnohup` runs a command so that it continues executing after the console is closed.  
-Output goes to `nohup.out` or a file selected with `--output <path>`.
+Console output defaults to `nohup.out`. Foreground mode preserves shell redirection.
+Use `--output <path>` for explicit logging, especially in detach mode.
 Works in **cmd**, **Windows PowerShell**, **pwsh** and **Git Bash**, including
 inside Windows Terminal. It follows GNU `nohup` behavior where possible on Windows.
 
@@ -32,7 +33,7 @@ Supports two modes:
 - **PID output options** (for scripting):
   - `--pid-stdout`: print child PID to stdout
   - `--pid-stderr`: print child PID to stderr
-  - `--pidfile <path>`: write child PID to file
+  - `--pidfile <path>`: create a new PID file; never overwrite an existing file
   - Default (no PID option): no PID output, just spawn and return
 
 ## Features
@@ -89,7 +90,8 @@ downloads. The legacy `tests/test_basic.ps1` is retained for reference; its broa
 
 CI builds and tests MSVC Debug/Release and runs the exact packaged MinGW binary
 and cross-built test runners on Windows. C/C++ warnings are errors. Packaging
-includes this README, LICENSE and CHANGELOG. A release requires a `vX.Y.Z` tag,
+includes this README, LICENSE, CHANGELOG and SECURITY.md. A release requires a
+`vX.Y.Z` tag,
 a matching nonempty changelog section validated by `changelog-reader-action`,
 passing prerequisite jobs, and ZIP SHA256
 checksums. CI configuration does not itself publish a release from a branch.
@@ -108,10 +110,13 @@ hard links are rejected. Shell-provided redirection handles retain their behavio
   image scan still blocks the release and packaged MinGW testing.
 - A separate MSVC `/analyze` and `/sdl` build treats diagnostics as errors.
 - CodeQL builds the application on Windows and runs the C/C++ `security-extended`
-  queries plus project-specific native file-destination checks. Findings are
-  visible in GitHub code scanning; a successful analysis
-  job means analysis completed, not that all alerts were resolved. Configure
-  repository code-scanning rules if alerts must block merging.
+  queries plus local checks for file-opening policy bypasses and unsafe native
+  creation dispositions. Both the analysis job and GitHub's separate CodeQL
+  verdict are required by the main-branch protection rules.
+  The original external-destination query runs as a separate review audit:
+  its `native-destinations-audit.sarif` is retained in the `codeql-results`
+  artifact. Those intentional CLI flows are not uploaded as confirmed HIGH
+  vulnerabilities; see [the per-flow review](docs/security/native-destination-review.md).
 - Weekly scans refresh vulnerability intelligence; Dependabot proposes action
   and base-image updates. Actions are pinned to commit SHAs, with read-only
   tokens except for code-scanning upload and the gated release job.
@@ -130,7 +135,9 @@ CodeQL availability depends on the repository's GitHub plan/security settings.
 winnohup ping localhost -n 20
 ```
 
-Output goes to `nohup.out`; returns when ping exits.
+When invoked directly with console stdout, output goes to `nohup.out`; the
+command returns when ping exits. If stdout is already redirected or piped, that
+destination is preserved instead.
 
 ### User-controlled redirection (foreground)
 
@@ -143,11 +150,13 @@ Output goes to `ping.log`; `nohup.out` is not created.
 ### Detach and capture PID
 
 ```powershell
-$childPid = winnohup --detach --pid-stdout ping -n 20 localhost
+$childPid = winnohup --detach --output ping.log --pid-stdout ping -n 20 localhost
 Write-Host "Child process started with PID: $childPid"
 ```
 
-Returns immediately; child continues independently.
+Returns immediately; child continues independently and appends stdout/stderr to
+`ping.log`. Capturing the PID can make stdout a pipe in PowerShell; `--output`
+keeps child logging independent of that pipe.
 
 ### Detach with PID file
 
@@ -157,10 +166,15 @@ winnohup --detach --pidfile .\myprocess.pid cmd /c "ping localhost -n 20"
 $childPid = Get-Content .\myprocess.pid
 ```
 
+`myprocess.pid` must not exist. An existing destination returns 125 before the
+child starts. For a repeated launch, choose a new filename or inspect ownership
+and process state before explicitly removing a stale PID file. Add
+`--output myprocess.log` if you also need reliable detached logging.
+
 ### Forcing `nohup.out` (foreground)
 
 ```powershell
-winnohup --force-nohup-out ping google.com -n 5
+winnohup --force-nohup-out ping localhost -n 5
 ```
 
 Overrides any stdout redirection; writes to `nohup.out`.
@@ -176,7 +190,7 @@ Options:
   --detach              Detach: return immediately after starting COMMAND
   --pid-stdout          In detach mode: print child PID to stdout
   --pid-stderr          In detach mode: print child PID to stderr
-  --pidfile <path>      In detach mode: write child PID to file
+  --pidfile <path>      In detach mode: create a new PID file (never overwrite)
   --                    End option parsing
   --help                Display this help and exit
   --version             Display version information and exit
