@@ -32,7 +32,7 @@ jobs:
         run: cmake -S . -B build-cross -A x64 "-DWINNOHUP_TEST_EXECUTABLE=${{ github.workspace }}/packaged/winnohup.exe"
       - name: Run exact MinGW application and tests on Windows
         run: ctest --test-dir build-cross -C Release --output-on-failure --parallel 4 --no-tests=error
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: test-results-mingw
