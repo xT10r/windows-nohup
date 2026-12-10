@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: docker build --pull -t winnohup-builder .
+      - run: docker build --pull --no-cache -t winnohup-builder .
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
         with:
           grype-version: v0.122.1

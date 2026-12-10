@@ -67,10 +67,14 @@ is `build/winnohup.exe`.
 make docker-build
 ```
 
-The builder uses Debian + MinGW-w64. Cross-compilation produces PE executables
+The builder uses Ubuntu 26.04 LTS + MinGW-w64, with a pinned base image and
+distribution security updates. Cross-compilation produces PE executables
 and a ZIP in `dist/`; it does not run Windows tests on Linux. Use `build-cross`
 for cross-compilation and a separate directory for native builds.
 On MSYS2, pass a Windows-form bind path if Docker's path conversion requires it.
+CI rebuilds the toolchain with `--pull --no-cache` before scanning. To refresh
+local security updates, run `docker build --pull --no-cache -t winnohup-builder .`;
+`--pull` alone does not invalidate a cached package-install layer.
 
 ### Native tests and CI
 

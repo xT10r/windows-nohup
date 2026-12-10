@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build current toolchain image
-        run: docker build --pull -t winnohup-builder .
+        run: docker build --pull --no-cache -t winnohup-builder .
       - name: Record exact builder identity and packages
         run: |
           docker image inspect --format '{{.Id}}' winnohup-builder > builder-image-id.txt

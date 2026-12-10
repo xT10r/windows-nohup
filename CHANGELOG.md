@@ -25,9 +25,11 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Changed
 
+- Use a pinned Ubuntu 26.04 LTS toolchain with vendor security updates and
+  force fresh package-install layers for CI CVE scans.
 - Run native Windows tests independently of the builder CVE gate. Require
   symbolic-link coverage in CI, retain builder identity/package evidence and
-  install available Debian security updates during image creation.
+  install available distribution security updates during image creation.
 - Native log and PID destinations accept local regular files only; reject
   filesystem reparsing, network/device paths and alternate data streams.
 
