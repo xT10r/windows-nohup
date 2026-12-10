@@ -4,6 +4,15 @@ All notable changes to this project are recorded here, grouped by release.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-10
+
+### Security
+
+- Update pinned GitHub Actions: checkout 7.0.1, upload-artifact 7.0.2,
+  download-artifact 8.0.2 and action-gh-release 3.0.5.
+- Use the Node 24 release publisher and fail artifact downloads on a digest
+  mismatch by default. Artifact archiving remains enabled.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added
@@ -107,7 +116,8 @@ All notable changes to this project are recorded here, grouped by release.
 - Make and Docker builds using MinGW, C unit tests and PowerShell integration
   tests for output redirection.
 
-[Unreleased]: https://github.com/xT10r/windows-nohup/compare/v2.0.0...develop
+[Unreleased]: https://github.com/xT10r/windows-nohup/compare/v2.0.1...develop
+[2.0.1]: https://github.com/xT10r/windows-nohup/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/xT10r/windows-nohup/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/xT10r/windows-nohup/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/xT10r/windows-nohup/releases/tag/v1.0.0

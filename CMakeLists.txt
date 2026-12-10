@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(winnohup VERSION 2.0.0 LANGUAGES C CXX)
+project(winnohup VERSION 2.0.1 LANGUAGES C CXX)
 if(NOT WIN32)
   message(FATAL_ERROR "Use a Windows compiler or the MinGW toolchain file")
 endif()
