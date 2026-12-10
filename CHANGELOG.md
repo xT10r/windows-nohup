@@ -25,6 +25,9 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Changed
 
+- Gate direct native file-boundary bypasses and destructive create dispositions;
+  retain intentional external destination flows as a separate CodeQL review audit.
+
 - Use a pinned Ubuntu 26.04 LTS toolchain with vendor security updates and
   force fresh package-install layers for CI CVE scans.
 - Run native Windows tests independently of the builder CVE gate. Require

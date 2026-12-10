@@ -1,0 +1,5 @@
+name: xt10r/winnohup-security-tests
+version: 0.0.1
+extractor: cpp
+dependencies:
+  xt10r/winnohup-security: "*"

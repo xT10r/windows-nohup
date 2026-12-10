@@ -1,0 +1,9 @@
+| bad_alias | bypass |
+| bad_direct | bypass |
+| bad_native | bypass |
+| bad_overwrite | bypass |
+| bad_overwrite | disposition |
+| bad_variable_nul | bypass |
+| unknown_disposition | bypass |
+| unknown_disposition | disposition |
+| wh_open_file | disposition |

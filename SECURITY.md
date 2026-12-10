@@ -68,12 +68,24 @@ After `main` has a baseline analysis, add a native `code_scanning` ruleset rule
 with the chosen alert severity thresholds; that rule requires base and head
 analysis. Do not treat a missing baseline as a clean scan.
 
-The standard C/C++ path-injection query does not model `NtCreateFile`. The local
-CodeQL pack explicitly tracks external inputs to `wh_open_file` so changing the
-Windows API cannot silently remove that review surface. Its findings require
-contextual triage: local-file and no-reparse controls do not authorize the caller
-or confine destinations to an application-specific directory. Retain the SARIF
-results and do not dismiss these findings solely because functional tests pass.
+The standard C/C++ path-injection query does not model `NtCreateFile`.
+The blocking local pack checks direct filesystem opens that bypass the reviewed
+`wh_open_file` boundary (except literal NUL handles), and rejects native creation
+dispositions other than atomic new-file creation or non-truncating open-or-create.
+Positive and negative CodeQL fixtures check these predicates, including an
+unsafe disposition inside the reviewed opener. Runtime security tests cover its
+no-reparse, regular-file and exclusive PID creation contracts; the architectural
+query alone does not prove those implementation properties.
+
+The external-input-to-destination query is retained unchanged in
+`.github/codeql-audit`. CI runs it against the same application database and
+retains `native-destinations-audit.sarif` as a review artifact, rather than
+uploading intentional CLI capabilities as confirmed HIGH vulnerabilities. Query
+execution failure still fails CI. This query inventories flows; it does not
+establish an unauthorized actor or a crossed trust boundary. The per-flow review
+and remaining integration assumptions are recorded in
+[the destination review](docs/security/native-destination-review.md).
+Standard `security-extended` analysis and blocking severity rules are unchanged.
 
 ## Verification and supply chain
 
