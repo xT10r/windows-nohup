@@ -75,7 +75,7 @@ and explicitly inventorying embedded components. Its MinGW package is also in
 Ubuntu LTS base support is likewise not a blanket support guarantee for every
 Universe toolchain package; continue checking actual vendor updates.
 
-## Enforcement and remaining verification
+## Enforcement and CI verification
 
 Both CI image builds use `--pull --no-cache`: pulling a pinned base does not
 invalidate an existing package-install layer. The application build scans the
@@ -83,9 +83,46 @@ same resulting image it uses for compilation and retains its image ID, package
 versions and Grype JSON. The unchanged gate rejects HIGH/CRITICAL findings,
 including unfixed ones. No scanner exception or risk acceptance is introduced.
 
-The fresh Ubuntu CI scan and its packaged Windows test result must be reviewed
-before merging. Local Grype database downloads failed with unexpected EOF;
-local functional tests are not a substitute for that pending scan. The earlier
-[Debian report](builder-cve-review.md) remains historical evidence, not the
-current Ubuntu result. Distribution-specific matching and severity differences
-must not be reported as proof that every disappearing CVE was patched.
+[CI run 48439029903](https://github.com/xT10r/windows-nohup/actions/runs/48439029903)
+qualified commit `207e133170f4bdc86904ee491715b3ec8c9f1090`. Artifact
+`builder-cves` (ID 16350469660) contains the scan and 139-package dpkg inventory.
+Grype 0.122.1 recognized Ubuntu 26.04, using a valid database built on
+2026-12-09 at 06:24:53 UTC. It reported **0 CRITICAL, 0 HIGH, 183 MEDIUM,
+37 LOW and 1 NEGLIGIBLE** matches across its 150 catalogued components.
+The nine original Critical CVE IDs do not appear as matches.
+
+The builder's recorded Docker ID is
+`sha256:2dbed760613d6d5088170ad83ec2fd67ae64cac2a646d6ab207b422027708ec5`.
+BuildKit logs identify this as the OCI manifest-list digest. The same logs
+record the exported configuration digest
+`sha256:3aa802fe3b16bf0ab5edd8532b90ede22c799e74409b82968a811c9b025a5c16`,
+which is the image ID in Grype's Docker-export representation. These identify
+different levels of the same build, not interchangeable digest values.
+
+The actual Ubuntu-built release ZIP passed **209/209** packaged Windows tests,
+including both symbolic-link cases, with no skips. Native MSVC Debug/Release
+also passed all 209 cases and repeated 208 process/shell/security cases twice.
+MSVC analysis, workflow/changelog validation and CodeQL query execution passed.
+The separate CodeQL alert verdict remains blocked on the three native file
+input flows requiring contextual review; this base change does not resolve them.
+
+This is not a vulnerability-free image. Seven CVEs from the previous
+HIGH/CRITICAL set remain as 24 MEDIUM package matches under Ubuntu's feed:
+CVE-2026-102010, CVE-2026-141595, CVE-2026-141596, CVE-2026-54369,
+CVE-2026-54370, CVE-2026-78410 and CVE-2026-95619. Distribution-specific
+severity differences must not be presented as seven verified code fixes.
+
+Remaining findings include GO-2026-6859 in the base image's unmanaged
+`/usr/bin/pebble` (Go 1.27.3; upstream fixes include 1.27.4). The package
+upgrade cannot rebuild this embedded runtime; follow the base-image update.
+Grype also reports coreutils fixes against the transitional `coreutils`
+package version `9.5-1ubuntu2+0.0.0~ubuntu25`. The image actually installs
+`gnu-coreutils` `9.7-3ubuntu2.1` and `rust-coreutils` `0.10.0-1ubuntu2~26.04.1`;
+`cp --version` identifies GNU 9.7, while `ls --version` identifies uutils 0.10.0.
+Review applicability per command/component rather than replacing packages or
+suppressing those matches solely to change the score. These findings remain
+visible and have no project waiver.
+
+Local Grype database downloads failed with unexpected EOF; the result above
+comes from CI, not a claimed successful local scan. The earlier
+[Debian report](builder-cve-review.md) remains historical evidence.
