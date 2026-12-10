@@ -43,6 +43,9 @@ All notable changes to this project are recorded here, grouped by release.
 
 ### Fixed
 
+- Preserve complete HOME/USERPROFILE fallback paths instead of opening truncated
+  destinations; reject failure before starting the command.
+
 - Create PID files exclusively before process startup instead of truncating an
   existing file after startup. Reject linked log destinations before writing.
 

@@ -41,7 +41,8 @@ if(BUILD_TESTING)
   target_link_libraries(tests_security PRIVATE advapi32)
   foreach(case pid-existing pid-new pid-bad-image pid-hardlink pid-symlink pid-junction
       output-append output-hardlink output-symlink output-junction
-      output-readonly output-stream output-device output-unc)
+      output-readonly output-stream output-device output-unc
+      fallback-home-truncated fallback-userprofile-truncated)
     add_test(NAME security.${case} COMMAND tests_security ${WINNOHUP_TEST_EXECUTABLE} ${case})
     set_tests_properties(security.${case} PROPERTIES TIMEOUT 20 SKIP_RETURN_CODE 77)
   endforeach()

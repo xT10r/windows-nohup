@@ -59,6 +59,27 @@ int main(int argc, char **argv) {
         char self[32768];
         check(GetModuleFileNameA(nullptr, self, sizeof(self)) != 0, "fixture path");
         const std::string exe = fs::absolute(argv[1]).string(), name = argv[2];
+        if (name == "fallback-home-truncated" || name == "fallback-userprofile-truncated") {
+            // Block cwd/nohup.out so the environment fallback is actually used.
+            fs::create_directory(workspace.path / "nohup.out");
+            const auto prefix = (workspace.path / "home").string() + "\\";
+            check(prefix.size() < MAX_PATH - 1, "fallback fixture prefix");
+            const std::string truncated = prefix + std::string(MAX_PATH - 1 - prefix.size(), 'x');
+            const std::string home = truncated + "suffix";
+            if (name == "fallback-home-truncated")
+                check(SetEnvironmentVariableA("HOME", home.c_str()) != 0, "long HOME");
+            else {
+                check(SetEnvironmentVariableA("HOME", nullptr) != 0, "unset HOME");
+                check(SetEnvironmentVariableA("USERPROFILE", home.c_str()) != 0, "long USERPROFILE");
+            }
+            const auto result = run(exe, {"--force-nohup-out", self, "--fixture"}, workspace.path, job.h);
+            check(!fs::exists(truncated), "created a file at the truncated fallback path");
+            check(result.code == 125, "reject nonexistent long fallback directory");
+            check(!fs::exists(workspace.path / "child.started"), "child started after fallback failure");
+            job.stop();
+            workspace.cleanup();
+            return 0;
+        }
         const bool pid = name.rfind("pid-", 0) == 0;
         const auto target = workspace.path / "sentinel";
         const std::string original = "must not change\n";

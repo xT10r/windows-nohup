@@ -96,18 +96,31 @@ HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa) {
     if (GetLastError() == ERROR_CANT_ACCESS_FILE || GetLastError() == ERROR_INVALID_NAME ||
         GetLastError() == ERROR_REPARSE_POINT_ENCOUNTERED) return INVALID_HANDLE_VALUE;
 
-    char path[MAX_PATH] = {0};
     const char *home = getenv("HOME");
     if (!home || !*home) {
         home = getenv("USERPROFILE");
     }
 
     if (home && *home) {
-        snprintf(path, sizeof(path), "%s\\nohup.out", home);
-        h = wh_open_file(path, false);
-        if (h != INVALID_HANDLE_VALUE) {
-            return h;
+        const size_t length = strlen(home);
+        // Never open a truncated HOME path. Include the separator and NUL.
+        const char suffix[] = "\\nohup.out";
+        if (length > 32767 - sizeof(suffix)) {
+            SetLastError(ERROR_FILENAME_EXCED_RANGE);
+            return INVALID_HANDLE_VALUE;
         }
+        char *path = (char *)malloc(length + sizeof(suffix));
+        if (!path) {
+            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return INVALID_HANDLE_VALUE;
+        }
+        memcpy(path, home, length);
+        memcpy(path + length, suffix, sizeof(suffix));
+        h = wh_open_file(path, false);
+        DWORD error = GetLastError();
+        free(path);
+        if (h == INVALID_HANDLE_VALUE) SetLastError(error);
+        return h;
     }
 
     return INVALID_HANDLE_VALUE;
