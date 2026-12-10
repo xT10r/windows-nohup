@@ -4,6 +4,8 @@ All notable changes to this project are recorded here, grouped by release.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-10
+
 ### Added
 
 - Project-specific CodeQL flow checks for native file destinations, retaining
@@ -24,6 +26,11 @@ All notable changes to this project are recorded here, grouped by release.
   analysis, Dependabot updates and release ZIP SHA256 checksums.
 
 ### Changed
+
+- **Breaking:** PID files must be new; existing destinations are rejected before
+  command startup. Native log/PID paths must be local regular files and cannot
+  traverse symbolic links or junctions, use network/device namespaces or alternate
+  data streams. Logs with multiple hard links are rejected.
 
 - Gate direct native file-boundary bypasses and destructive create dispositions;
   retain intentional external destination flows as a separate CodeQL review audit.
@@ -100,6 +107,7 @@ All notable changes to this project are recorded here, grouped by release.
 - Make and Docker builds using MinGW, C unit tests and PowerShell integration
   tests for output redirection.
 
-[Unreleased]: https://github.com/xT10r/windows-nohup/compare/v1.1.0...develop
+[Unreleased]: https://github.com/xT10r/windows-nohup/compare/v2.0.0...develop
+[2.0.0]: https://github.com/xT10r/windows-nohup/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/xT10r/windows-nohup/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/xT10r/windows-nohup/releases/tag/v1.0.0
