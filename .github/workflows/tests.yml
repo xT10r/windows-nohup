@@ -1,55 +1,32 @@
-name: Tests
-
-# Integration tests
-#
-# * Runs on `windows-latest`.
-# * Downloads the ZIP artifact from the build.
-# * Unpacks to `bin/`.
-# * Executes PowerShell test:
-# ```
-# tests/test_basic.ps1 -BinPath bin
-# ```
-
+name: Windows native tests
 on:
   workflow_call:
-    inputs:
-      version:
-        description: 'Version string (for artifact name)'
-        required: true
-        type: string
-
+permissions:
+  contents: read
 jobs:
-  integration-tests:
-    # Skips Windows tests when running in act (github.actor == 'nektos/act')
-    if: ${{ github.actor != 'nektos/act' }}
-
-    runs-on: windows-latest
-    env:
-      APP_NAME: winnohup
-      OS_NAME: windows
-      ARCH: amd64
-
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
     steps:
-      - name: Checkout tests (only)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          fetch-depth: 1
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
+          persist-credentials: false
+      - name: Require symbolic-link regression coverage
+        run: echo "WINNOHUP_REQUIRE_SYMLINK_TESTS=1" >> $env:GITHUB_ENV
+      - name: Configure MSVC
+        run: cmake -S . -B build -A x64
+      - name: Build with warnings as errors
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+      - name: Unit and process tests
+        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure --parallel 4 --no-tests=error
+      - name: Repeat process tests to detect resource leaks
+        run: ctest --test-dir build -C ${{ matrix.config }} -R '^(process|shell|security)[.]' --output-on-failure --repeat until-fail:2 --parallel 4 --no-tests=error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
         with:
-          name: ${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}
-          path: dist
-
-      - name: Unpack binary
-        run: |
-          $zipPath = "dist/${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}.zip"
-          Expand-Archive -Path $zipPath -DestinationPath ".\bin" -Force
-        shell: pwsh
-
-      - name: Run integration tests (PowerShell)
-        run: |
-          pwsh -NoLogo -NonInteractive -ExecutionPolicy Bypass `
-            -File .\tests\test_basic.ps1 `
-            -BinPath "$((Get-Item .\bin\winnohup.exe).FullName)"
-        shell: pwsh
+          name: test-results-msvc-${{ matrix.config }}
+          path: build/Testing/Temporary/

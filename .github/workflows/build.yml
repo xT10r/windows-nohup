@@ -1,56 +1,70 @@
-name: Build
-
-# Runs inside the `winnohup-builder` Docker container.
-#
-# Performs:
-# ```
-# make distclean
-# make test-unit VERSION=<version>
-# make package   VERSION=<version> ARCH=amd64
-# ```
-#
-# Result:
-# `dist/winnohup-<version>-windows-amd64.zip`.
-
+name: Cross-build and CVE scan
 on:
   workflow_call:
     inputs:
       version:
-        description: 'Version string to embed into binary'
         required: true
         type: string
-
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 25
     env:
-      ARCH: amd64           # TODO: currently only one architecture; can be moved to matrix later
-      OS_NAME: windows
-      APP_NAME: winnohup
-
+      BUILD_VERSION: ${{ inputs.version }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build Docker image
-        run: |
-          docker build -t winnohup-builder .
-
-      - name: Build, unit-test and package inside container
-        run: |
-          docker run --rm \
-            -v "$PWD:/workspace" \
-            -w /workspace \
-            winnohup-builder \
-            /bin/sh -c "\
-              make distclean && \
-              make test-unit VERSION='${{ inputs.version }}' ARCH='${{ env.ARCH }}' && \
-              make package VERSION='${{ inputs.version }}' ARCH='${{ env.ARCH }}' \
-            "
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          name: ${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}
-          path: dist/${{ env.APP_NAME }}-${{ inputs.version }}-${{ env.OS_NAME }}-${{ env.ARCH }}.zip
+          persist-credentials: false
+      - name: Build current toolchain image
+        run: docker build --pull --no-cache -t winnohup-builder .
+      - name: Record exact builder identity and packages
+        run: |
+          docker image inspect --format '{{.Id}}' winnohup-builder > builder-image-id.txt
+          docker run --rm winnohup-builder dpkg-query -W > builder-packages.txt
+      - name: Scan exact builder image for CVEs
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          grype-version: v0.122.1
+          image: winnohup-builder
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: false
+          output-format: json
+          output-file: builder-cves.json
+      - name: Retain vulnerability evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: builder-cves
+          path: |
+            builder-cves.json
+            builder-image-id.txt
+            builder-packages.txt
+          if-no-files-found: warn
+      - name: Cross-compile application and native test executables
+        shell: bash
+        run: |
+          [[ "$BUILD_VERSION" =~ ^[A-Za-z0-9_.+-]+$ ]] || exit 1
+          docker run --rm -e BUILD_VERSION -v "${PWD}:/workspace" -w /workspace winnohup-builder sh -ec '
+            cmake -S . -B build-cross -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DWINNOHUP_VERSION="$BUILD_VERSION"
+            cmake --build build-cross --parallel
+            cd build-cross
+            cpack -B ../dist
+          '
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: winnohup-${{ inputs.version }}-windows-amd64
+          path: dist/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: mingw-tests
+          path: |
+            build-cross/tests_unit.exe
+            build-cross/tests_process.exe
+            build-cross/tests_shell.exe
+            build-cross/tests_security.exe
           if-no-files-found: error

@@ -1,4 +1,4 @@
-// winnohup_internal.h
+// src/winnohup_internal.h
 #ifndef WINNOHUP_INTERNAL_H
 #define WINNOHUP_INTERNAL_H
 
@@ -13,8 +13,13 @@
 // Check: whether the handle is a console
 int wh_is_console(HANDLE h);
 
-// Building "raw" command line from argv (without auto-quoting)
+int wh_is_pipe(HANDLE h);
+
+// Encode argv using the Windows CRT quoting rules. Caller frees the result.
 char *wh_build_cmdline(int argc, char **argv);
+
+// Resolve the executable separately from its arguments. Caller frees the result.
+char *wh_resolve_command(const char *command);
 
 // Comparing the base name of exe and the command string
 int wh_same_basename(const char *path, const char *cmd);
@@ -24,5 +29,9 @@ int wh_map_start_error(DWORD err);
 
 // Opening nohup.out with fallback to %HOME%/%USERPROFILE%
 HANDLE wh_open_nohup_file(SECURITY_ATTRIBUTES *sa);
+
+// Local regular files only; reject reparsing throughout the path. Exclusive
+// creation never replaces an existing file. Returned handle is not inheritable.
+HANDLE wh_open_file(const char *path, bool exclusive);
 
 #endif // WINNOHUP_INTERNAL_H

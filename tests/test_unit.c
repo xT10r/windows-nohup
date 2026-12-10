@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "minunit.h"
 #include "../src/winnohup_internal.h"
 
@@ -76,6 +77,29 @@ static const char *test_open_nohup_file(void) {
     return NULL;
 }
 
+// ---------- is_pipe ----------
+
+static const char *test_wh_is_pipe(void) {
+    SECURITY_ATTRIBUTES sa;
+    sa.nLength = sizeof(sa);
+    sa.lpSecurityDescriptor = NULL;
+    sa.bInheritHandle = TRUE;
+
+    HANDLE readH = INVALID_HANDLE_VALUE;
+    HANDLE writeH = INVALID_HANDLE_VALUE;
+    BOOL ok = CreatePipe(&readH, &writeH, &sa, 0);
+    mu_assert("CreatePipe failed", ok != 0);
+
+    mu_assert("wh_is_pipe(read) should be true",
+              wh_is_pipe(readH) == 1);
+    mu_assert("wh_is_pipe(write) should be true",
+              wh_is_pipe(writeH) == 1);
+
+    if (readH != INVALID_HANDLE_VALUE) CloseHandle(readH);
+    if (writeH != INVALID_HANDLE_VALUE) CloseHandle(writeH);
+    return NULL;
+}
+
 // ---------- test runner ----------
 
 static const char *all_tests(void) {
@@ -86,6 +110,7 @@ static const char *all_tests(void) {
     mu_run_test(test_map_start_error_not_found);
     mu_run_test(test_map_start_error_other);
     mu_run_test(test_open_nohup_file);
+    mu_run_test(test_wh_is_pipe);
     return NULL;
 }
 
